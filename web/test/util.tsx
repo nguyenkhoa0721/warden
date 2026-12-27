@@ -14,7 +14,12 @@ export type Call = { method: string; path: string; body: unknown; headers: Recor
 export function fakeHub(routes: Record<string, () => unknown>) {
   const calls: Call[] = []
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    const call = { method: init.method!, path: url.replace('/api/v1', ''), body: init.body ? JSON.parse(init.body as string) : undefined, headers: init.headers as Record<string, string> }
+    const call = {
+      method: init.method!,
+      path: url.replace('/api/v1', ''),
+      body: init.body ? JSON.parse(init.body as string) : undefined,
+      headers: init.headers as Record<string, string>,
+    }
     calls.push(call)
     const route = routes[`${call.method} ${call.path}`]
     if (!route) return new Response(JSON.stringify({ error: { code: 'not_found', message: 'no' } }), { status: 404 })

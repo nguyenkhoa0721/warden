@@ -1,6 +1,6 @@
 // Package webui embeds the built web UI and serves it.
 //
-// The build output in dist is produced by "pnpm build" in web/ and is not kept
+// The build output in dist is produced by "bun run build" in web/ and is not kept
 // in version control, so the package also compiles when only .gitkeep is there.
 package webui
 
@@ -17,9 +17,8 @@ import (
 //go:embed all:dist
 var embedded embed.FS
 
-// The policy for every document. Primer draws its check marks with data: images;
-// otherwise the UI loads nothing from elsewhere and needs
-// no inline script or style.
+// The policy for every document. The UI loads nothing from elsewhere and needs
+// no inline script or style element.
 const (
 	policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
 		"object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"

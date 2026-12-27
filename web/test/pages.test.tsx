@@ -11,16 +11,39 @@ import { fakeHub, renderWithClient } from './util'
 
 const session = () => ({ user: { id: 'u', name: 'Linh', role: 'owner' }, hub: { standby: false, version: 't', term: 1 } })
 const server = (over: object = {}) => ({
-  id: 's1', name: 'db-tortoise', status: 'online', group_ids: [], public_ips: ['203.0.113.14'], private_ips: [], mesh_ip: '', os: 'Debian',
-  agent_version: '1', last_seen_at: new Date().toISOString(), cpu_percent: 1, memory_percent: 1, disk_percent: 1, firewall_mode: 'observe',
-  is_relay: false, is_coolify: false, traps_enabled: false, safe_mode: false, unconfirmed_ips: ['192.0.2.141'], bans_enforced: false,
-  appsec_mode: 'off', private_network: '', ...over,
+  id: 's1',
+  name: 'db-tortoise',
+  status: 'online',
+  group_ids: [],
+  public_ips: ['203.0.113.14'],
+  private_ips: [],
+  mesh_ip: '',
+  os: 'Debian',
+  agent_version: '1',
+  last_seen_at: new Date().toISOString(),
+  cpu_percent: 1,
+  memory_percent: 1,
+  disk_percent: 1,
+  firewall_mode: 'observe',
+  is_relay: false,
+  is_coolify: false,
+  traps_enabled: false,
+  safe_mode: false,
+  unconfirmed_ips: ['192.0.2.141'],
+  bans_enforced: false,
+  appsec_mode: 'off',
+  private_network: '',
+  ...over,
 })
 
 function show(path: string, route: string, element: React.ReactNode, approve = vi.fn()) {
   renderWithClient(
     <ApprovalContext.Provider value={approve}>
-      <MemoryRouter initialEntries={[path]}><Routes><Route path={route} element={element} /></Routes></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={route} element={element} />
+        </Routes>
+      </MemoryRouter>
     </ApprovalContext.Provider>,
   )
   return approve
@@ -44,7 +67,11 @@ describe('server page', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ confirm_ips: ['192.0.2.141'] }))
   })
   it('kills a process only through an approval naming pid and start time', async () => {
-    const { approve } = serverPage('processes', { 'GET /servers/s1/processes?limit=200': () => ({ items: [{ pid: 42, start_ticks: '9001', cpu_percent: 99, memory_bytes: 1, untrusted: { command: 'miner' } }] }) })
+    const { approve } = serverPage('processes', {
+      'GET /servers/s1/processes?limit=200': () => ({
+        items: [{ pid: 42, start_ticks: '9001', cpu_percent: 99, memory_bytes: 1, untrusted: { command: 'miner' } }],
+      }),
+    })
     fireEvent.click(await screen.findByRole('button', { name: 'Kill process' }))
     expect(approve).toHaveBeenCalledWith({ action: 'process.kill', params: { server_id: 's1', pid: 42, start_ticks: '9001' } })
   })
@@ -54,7 +81,22 @@ describe('manual proposals', () => {
   it('shows instructions and records them as done, with no passkey approval', async () => {
     const calls = fakeHub({
       'GET /session': session,
-      'GET /proposals?status=pending&limit=200': () => ({ items: [{ id: 'p1', action: 'job.remove', summary: 'Remove cron', reason: 'r', risk: 'low', client_name: 'bot', created_at: new Date().toISOString(), expires_at: new Date().toISOString(), status: 'pending', manual: true }] }),
+      'GET /proposals?status=pending&limit=200': () => ({
+        items: [
+          {
+            id: 'p1',
+            action: 'job.remove',
+            summary: 'Remove cron',
+            reason: 'r',
+            risk: 'low',
+            client_name: 'bot',
+            created_at: new Date().toISOString(),
+            expires_at: new Date().toISOString(),
+            status: 'pending',
+            manual: true,
+          },
+        ],
+      }),
       'POST /proposals/p1/done': () => ({}),
     })
     const approve = show('/approvals', '/approvals', <Approvals />)
@@ -72,7 +114,21 @@ describe('readiness', () => {
     fakeHub({
       'GET /session': session,
       'GET /readiness': () => ({ items: [], hub: { replication_configured: true, peer_configured: true } }),
-      'GET /probes?limit=200': () => ({ items: [{ id: 'p', name: 'Postgres', kind: 'tcp', address: 'db:5432', last_status: 'down', last_error: 'connection refused', latency_ms: 0, checked_at: new Date().toISOString(), cert_expires_at: '2027-02-06T05:00:00Z' }] }),
+      'GET /probes?limit=200': () => ({
+        items: [
+          {
+            id: 'p',
+            name: 'Postgres',
+            kind: 'tcp',
+            address: 'db:5432',
+            last_status: 'down',
+            last_error: 'connection refused',
+            latency_ms: 0,
+            checked_at: new Date().toISOString(),
+            cert_expires_at: '2027-02-06T05:00:00Z',
+          },
+        ],
+      }),
       'GET /alerts/status?limit=200': () => ({ items: [{ channel: 'email', ok: false }] }),
       'GET /defence': () => ({ active: false, zones: [] }),
     })
@@ -104,8 +160,11 @@ describe('readiness', () => {
 describe('standby and backup', () => {
   const readiness = (configured: boolean) => () => ({ items: [], hub: { replication_configured: configured, peer_configured: configured } })
   const routes = (configured: boolean) => ({
-    'GET /session': session, 'GET /readiness': readiness(configured),
-    'GET /probes?limit=200': () => ({ items: [] }), 'GET /alerts/status?limit=200': () => ({ items: [] }), 'GET /defence': () => ({ active: false, zones: [] }),
+    'GET /session': session,
+    'GET /readiness': readiness(configured),
+    'GET /probes?limit=200': () => ({ items: [] }),
+    'GET /alerts/status?limit=200': () => ({ items: [] }),
+    'GET /defence': () => ({ active: false, zones: [] }),
   })
   it('trusts a configured standby only through an approval', async () => {
     fakeHub(routes(true))
@@ -131,7 +190,7 @@ describe('standby and backup', () => {
   it('writes the webhook secret without ever reading it back', async () => {
     const calls = fakeHub({ 'GET /session': session, 'GET /settings': () => ({ alerts: { webhook_secret: { set: true } } }), 'PUT /settings': () => ({}) })
     show('/settings/alerts', '/settings/:section?', <Settings />)
-    const input = await screen.findByLabelText('Webhook signing secret') as HTMLInputElement
+    const input = (await screen.findByLabelText('Webhook signing secret')) as HTMLInputElement
     expect(input.type).toBe('password')
     expect(input.value).toBe('')
     fireEvent.change(input, { target: { value: 'test-value' } })
@@ -141,9 +200,19 @@ describe('standby and backup', () => {
 })
 
 it('offers to re-apply the unchanged rules to servers with an outdated server list, keeping their mode', async () => {
-  const sync = (server_id: string, mode: string, server_list_outdated: boolean, admin_list_outdated = false) => ({ server_id, mode, revision: 7, in_sync: true, conflicts: [], server_list_outdated, admin_list_outdated })
+  const sync = (server_id: string, mode: string, server_list_outdated: boolean, admin_list_outdated = false) => ({
+    server_id,
+    mode,
+    revision: 7,
+    in_sync: true,
+    conflicts: [],
+    server_list_outdated,
+    admin_list_outdated,
+  })
   fakeHub({
-    'GET /session': session, 'GET /servers': () => ({ items: [] }), 'GET /groups': () => ({ items: [] }),
+    'GET /session': session,
+    'GET /servers': () => ({ items: [] }),
+    'GET /groups': () => ({ items: [] }),
     'GET /firewall': () => ({ version: 7, rules: [], protected: [], servers: [sync('srv_a', 'observe', true), sync('srv_b', 'enforce', false)] }),
   })
   const approve = show('/firewall', '/firewall', <Firewall />)
@@ -164,8 +233,15 @@ it('turns automatic freezing on from the settings, off until someone does', asyn
 
 it('says when a new administrator list has not reached a server', async () => {
   fakeHub({
-    'GET /session': session, 'GET /servers': () => ({ items: [] }), 'GET /groups': () => ({ items: [] }),
-    'GET /firewall': () => ({ version: 7, rules: [], protected: [], servers: [{ server_id: 'srv_a', mode: 'enforce', revision: 7, in_sync: true, conflicts: [], server_list_outdated: false, admin_list_outdated: true }] }),
+    'GET /session': session,
+    'GET /servers': () => ({ items: [] }),
+    'GET /groups': () => ({ items: [] }),
+    'GET /firewall': () => ({
+      version: 7,
+      rules: [],
+      protected: [],
+      servers: [{ server_id: 'srv_a', mode: 'enforce', revision: 7, in_sync: true, conflicts: [], server_list_outdated: false, admin_list_outdated: true }],
+    }),
   })
   show('/firewall', '/firewall', <Firewall />)
   expect(await screen.findByText(/^srv_a: the new administrator address list/)).toBeTruthy()
@@ -174,11 +250,21 @@ it('says when a new administrator list has not reached a server', async () => {
 
 it('previews what would be applied, says how long servers were watched, and lists what did not stay', async () => {
   const calls = fakeHub({
-    'GET /session': session, 'GET /servers?limit=200': () => ({ items: [server()] }), 'GET /groups?limit=200': () => ({ items: [] }),
+    'GET /session': session,
+    'GET /servers?limit=200': () => ({ items: [server()] }),
+    'GET /groups?limit=200': () => ({ items: [] }),
     'GET /firewall': () => ({ version: 1, rules: [], protected: [], servers: [] }),
-    'POST /firewall/preview': () => ({ changes: [], would_block: [], observed: [{ server_id: 's1', seconds: 7200 }], warnings: [{ level: 'warning', reason: 'short_observation', server_id: 's1', text: 'short' }] }),
+    'POST /firewall/preview': () => ({
+      changes: [],
+      would_block: [],
+      observed: [{ server_id: 's1', seconds: 7200 }],
+      warnings: [{ level: 'warning', reason: 'short_observation', server_id: 's1', text: 'short' }],
+    }),
     'GET /firewall/versions?limit=200': () => ({ items: [] }),
-    'GET /firewall/versions': () => ({ items: [], attempts: [{ operation_id: 'o', created_at: new Date().toISOString(), actor: 'Minh', summary: 'Close 80', status: 'rolled_back', undone_by: 'Linh' }] }),
+    'GET /firewall/versions': () => ({
+      items: [],
+      attempts: [{ operation_id: 'o', created_at: new Date().toISOString(), actor: 'Minh', summary: 'Close 80', status: 'rolled_back', undone_by: 'Linh' }],
+    }),
   })
   show('/firewall', '/firewall', <Firewall />)
   fireEvent.change(await screen.findByLabelText('Mode'), { target: { value: 'enforce' } })
@@ -195,9 +281,23 @@ it('previews what would be applied, says how long servers were watched, and list
 describe('firewall mode', () => {
   const fleet = async (modes: string[], warnings: object[] = []) => {
     const calls = fakeHub({
-      'GET /session': session, 'GET /groups?limit=200': () => ({ items: [] }),
+      'GET /session': session,
+      'GET /groups?limit=200': () => ({ items: [] }),
       'GET /servers?limit=200': () => ({ items: modes.map((firewall_mode, i) => server({ id: `s${i}`, name: `web-${i}`, firewall_mode })) }),
-      'GET /firewall': () => ({ version: 1, rules: [], protected: [], servers: modes.map((mode, i) => ({ server_id: `s${i}`, mode, revision: 1, in_sync: true, conflicts: [], server_list_outdated: false, admin_list_outdated: false })) }),
+      'GET /firewall': () => ({
+        version: 1,
+        rules: [],
+        protected: [],
+        servers: modes.map((mode, i) => ({
+          server_id: `s${i}`,
+          mode,
+          revision: 1,
+          in_sync: true,
+          conflicts: [],
+          server_list_outdated: false,
+          admin_list_outdated: false,
+        })),
+      }),
       'POST /firewall/preview': () => ({ changes: [], would_block: [], warnings }),
     })
     const approve = show('/firewall', '/firewall', <Firewall />)

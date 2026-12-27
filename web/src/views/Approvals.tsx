@@ -1,4 +1,3 @@
-import { Button, Label, SegmentedControl } from '@primer/react'
 import { useSearchParams } from 'react-router'
 import { useApproval } from '../components/approval-context'
 import { ErrorBanner, Loaded, PageTitle, Status, Time } from '../components/common'
@@ -7,6 +6,9 @@ import { useT } from '../lib/i18n'
 import { useCan, useChange, useList } from '../lib/queries'
 import type { Proposal } from '../lib/types'
 import { visible } from '../lib/untrusted'
+import { Button } from '../ui/button'
+import { Segmented } from '../ui/controls'
+import { Badge, Callout, Empty } from '../ui/feedback'
 
 /** Actions this UI has instructions for. */
 const HOW = ['ssh_key.remove', 'job.remove', 'packages.update'] as const
@@ -23,35 +25,57 @@ export function Approvals() {
   const finish = useChange<string>((id) => ({ method: 'POST', path: `/proposals/${enc(id)}/done`, body: {} }), [['proposals'], ['overview']])
   return (
     <>
-      <PageTitle title={t('nav.approvals')}>
-        <SegmentedControl aria-label={t('common.status')} onChange={(i) => setParams(i === 1 ? { status: 'all' } : {})}>
-          <SegmentedControl.Button selected={!all}>{t('apr.pending')}</SegmentedControl.Button>
-          <SegmentedControl.Button selected={all}>{t('apr.all')}</SegmentedControl.Button>
-        </SegmentedControl>
-      </PageTitle>
+      <PageTitle title={t('nav.approvals')} />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Segmented
+          label={t('common.status')}
+          value={all ? 'all' : 'pending'}
+          onChange={(v) => setParams(v === 'all' ? { status: 'all' } : {})}
+          options={[
+            { value: 'pending', text: t('apr.pending') },
+            { value: 'all', text: t('apr.all') },
+          ]}
+        />
+      </div>
       <ErrorBanner error={reject.error ?? finish.error} />
-      <Loaded query={query} empty={t(all ? 'empty.proposals' : 'empty.approvals')}>
+      <Loaded query={query} empty={<Empty text={t(all ? 'empty.proposals' : 'empty.approvals')} />}>
         {(rows) => (
-          <ul className="box rows">
+          <ul className="flex flex-col gap-3">
             {rows.map((p) => (
-              <li key={p.id} className="stack">
-                <div className="row">
-                  <strong>{visible(p.summary)}</strong>
-                  <Label>{visible(p.action)}</Label>
+              <li key={p.id} className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-line bg-card p-4 shadow-card">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong className="text-md font-semibold">{visible(p.summary)}</strong>
+                  <Badge>{visible(p.action)}</Badge>
                   {p.status !== 'pending' ? <Status value={p.status} /> : null}
                 </div>
-                <div className="muted">{t('apr.by', { who: visible(p.client_name) })} · <Time at={p.created_at} /> · {t('ban.expires')} <Time at={p.expires_at} /></div>
-                <div><bdi>{visible(p.reason)}</bdi></div>
-                <div className="muted">{t('apr.risk')}: {visible(p.risk)}</div>
+                <div className="text-xs text-muted">
+                  {t('apr.by', { who: visible(p.client_name) })} · <Time at={p.created_at} /> · {t('ban.expires')} <Time at={p.expires_at} />
+                </div>
+                <div>
+                  <bdi>{visible(p.reason)}</bdi>
+                </div>
+                <div className="text-xs text-muted">
+                  {t('apr.risk')}: {visible(p.risk)}
+                </div>
                 {p.manual && p.status === 'pending' ? (
-                  <div className="box box-body"><strong>{t('apr.manual')}</strong>{documented(p.action) ? <p>{t(`apr.how.${p.action}`)}</p> : null}</div>
+                  <Callout tone="info" title={t('apr.manual')}>
+                    {documented(p.action) ? t(`apr.how.${p.action}`) : null}
+                  </Callout>
                 ) : null}
                 {can && p.status === 'pending' ? (
-                  <div className="row">
-                    {p.manual
-                      ? <Button loading={finish.isPending && finish.variables === p.id} onClick={() => finish.mutate(p.id)}>{t('apr.done')}</Button>
-                      : <Button onClick={() => approve({ action: 'proposal.approve', params: { proposal_id: p.id } })}>{t('apr.approve')}</Button>}
-                    <Button variant="danger" loading={reject.isPending && reject.variables === p.id} onClick={() => reject.mutate(p.id)}>{t('apr.reject')}</Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {p.manual ? (
+                      <Button variant="primary" loading={finish.isPending && finish.variables === p.id} onClick={() => finish.mutate(p.id)}>
+                        {t('apr.done')}
+                      </Button>
+                    ) : (
+                      <Button variant="primary" onClick={() => approve({ action: 'proposal.approve', params: { proposal_id: p.id } })}>
+                        {t('apr.approve')}
+                      </Button>
+                    )}
+                    <Button variant="danger" loading={reject.isPending && reject.variables === p.id} onClick={() => reject.mutate(p.id)}>
+                      {t('apr.reject')}
+                    </Button>
                   </div>
                 ) : null}
               </li>

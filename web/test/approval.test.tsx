@@ -10,9 +10,14 @@ vi.mock('../src/lib/webauthn', () => ({
 }))
 
 const approval = (over: object = {}) => ({
-  id: 'apr_1', action: 'server.isolate', expires_at: new Date(Date.now() + 60_000).toISOString(), summary: 'Isolate db-tortoise',
+  id: 'apr_1',
+  action: 'server.isolate',
+  expires_at: new Date(Date.now() + 60_000).toISOString(),
+  summary: 'Isolate db-tortoise',
   changes: [{ server_id: 'srv_5', server_name: 'db-tortoise', added: ['block every connection'], removed: [] }],
-  warnings: [{ level: 'danger', text: 'The app will stop.' }], assertion_options: { challenge: 'x' }, ...over,
+  warnings: [{ level: 'danger', text: 'The app will stop.' }],
+  assertion_options: { challenge: 'x' },
+  ...over,
 })
 const request = { action: 'server.isolate', params: { server_ids: ['srv_5'] }, confirmNames: ['db-tortoise'] }
 
@@ -92,13 +97,21 @@ describe('approval flow', () => {
 })
 
 it('keeps a firewall change from inside the dialog, naming the server', async () => {
-  let op: object = { id: 'op_7', status: 'awaiting_confirmation', confirm_by: new Date(Date.now() + 60_000).toISOString(), servers: [{ server_id: 'srv_5', status: 'awaiting_confirmation' }] }
+  let op: object = {
+    id: 'op_7',
+    status: 'awaiting_confirmation',
+    confirm_by: new Date(Date.now() + 60_000).toISOString(),
+    servers: [{ server_id: 'srv_5', status: 'awaiting_confirmation' }],
+  }
   const calls = fakeHub({
     'POST /approvals': () => approval({ action: 'firewall.apply', changes: [], warnings: [] }),
     'POST /approvals/apr_1/complete': () => ({ operation_id: 'op_7' }),
     'GET /servers?limit=200': () => ({ items: [{ id: 'srv_5', name: 'db-tortoise' }] }),
     'GET /operations/op_7': () => op,
-    'POST /operations/op_7/confirm': () => { op = { id: 'op_7', status: 'succeeded', servers: [{ server_id: 'srv_5', status: 'succeeded' }] }; return {} },
+    'POST /operations/op_7/confirm': () => {
+      op = { id: 'op_7', status: 'succeeded', servers: [{ server_id: 'srv_5', status: 'succeeded' }] }
+      return {}
+    },
   })
   const close = vi.fn()
   renderWithClient(<ApprovalDialog request={{ action: 'firewall.apply', params: {} }} onClose={close} />)

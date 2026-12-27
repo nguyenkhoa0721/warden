@@ -1,16 +1,13 @@
-import '@primer/primitives/dist/css/primitives.css'
-import '@primer/primitives/dist/css/functional/themes/light.css'
-import '@primer/primitives/dist/css/functional/themes/dark.css'
+import '@fontsource-variable/inter'
 import { StrictMode, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BaseStyles } from '@primer/react'
+import { CSPProvider } from '@base-ui/react/csp-provider'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
 import { ApiError, setUnauthenticatedHandler } from './lib/api'
 import { usePrefs } from './lib/prefs'
-// Last, so that it wins over the components' own styles where both match.
-import './app.css'
+import './index.css'
 
 const client = new QueryClient({
   defaultOptions: {
@@ -26,15 +23,14 @@ setUnauthenticatedHandler(() => void client.resetQueries({ queryKey: ['session']
 
 function Root() {
   const { theme } = usePrefs()
-  // The attributes Primer's CSS reads. Its ThemeProvider would add a large
-  // JavaScript theme that nothing here uses.
   useLayoutEffect(() => {
-    Object.assign(document.documentElement.dataset, { colorMode: { auto: 'auto', day: 'light', night: 'dark' }[theme], lightTheme: 'light', darkTheme: 'dark' })
+    document.documentElement.dataset.colorMode = { auto: 'auto', day: 'light', night: 'dark' }[theme]
   }, [theme])
+  // The content policy allows no inline style element, so the components add none.
   return (
-    <BaseStyles>
+    <CSPProvider disableStyleElements>
       <App />
-    </BaseStyles>
+    </CSPProvider>
   )
 }
 

@@ -1,10 +1,11 @@
 # The hub and the signer, built from source. The build context is the repository.
 FROM node:22-bookworm-slim AS web
 WORKDIR /src/web
-COPY web/package.json web/pnpm-lock.yaml ./
-RUN npm install --global pnpm@11.1.1 && pnpm install --frozen-lockfile
+COPY --from=oven/bun:1.4.4 /usr/local/bin/bun /usr/local/bin/bun
+COPY web/package.json web/bun.lock ./
+RUN bun install --frozen-lockfile
 COPY web/ ./
-RUN pnpm build
+RUN bun run build
 
 FROM golang:1.26-bookworm AS build
 WORKDIR /src

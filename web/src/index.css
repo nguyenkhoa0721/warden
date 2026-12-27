@@ -1,0 +1,150 @@
+/*
+ * The Tailwind theme. This is the only stylesheet: everything else is utility
+ * classes on the elements. Colours, sizes and breakpoints are decided here.
+ */
+@import 'tailwindcss';
+/* Third-party sheets sit below the utilities, so a utility can restyle them. */
+@import 'uplot/dist/uPlot.min.css' layer(components);
+@import '@xterm/xterm/css/xterm.css' layer(components);
+
+/* `static` keeps every variable: the charts and the terminal read them from script. */
+@theme static {
+  /* Only our own colours exist, so a palette colour cannot slip in. */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-bg: light-dark(#f6f6f8, #0a0a0d);
+  --color-surface: light-dark(#ffffff, #101014);
+  --color-card: light-dark(#ffffff, #15151a);
+  --color-raised: light-dark(#ffffff, #1a1a21);
+  --color-hover: light-dark(#0b0b1409, #ffffff0a);
+  --color-active: light-dark(#0b0b1412, #ffffff12);
+  --color-line: light-dark(#e6e6eb, #23232b);
+  --color-line-strong: light-dark(#d3d3db, #32323d);
+  --color-scrim: light-dark(#0b0b1466, #000000a6);
+
+  --color-fg: light-dark(#17171c, #ededf2);
+  --color-muted: light-dark(#62626e, #9a9aa8);
+  --color-faint: light-dark(#8b8b97, #696977);
+
+  --color-accent: light-dark(#5b47d6, #a293ff);
+  --color-accent-solid: light-dark(#5b47d6, #6d5ae0);
+  --color-accent-hover: light-dark(#4d3ac2, #7d6bee);
+  --color-accent-soft: light-dark(#5b47d614, #8b7cf62b);
+  --color-on-accent: #ffffff;
+
+  --color-ok: light-dark(#107a4a, #3ecf8e);
+  --color-warn: light-dark(#925f00, #f2b441);
+  --color-bad: light-dark(#c2302f, #f4706d);
+  --color-info: light-dark(#1f66c9, #62a8ff);
+  --color-ok-soft: light-dark(#107a4a14, #3ecf8e1c);
+  --color-warn-soft: light-dark(#92600014, #f2b4411c);
+  --color-bad-soft: light-dark(#c2302f12, #f4706d1f);
+  --color-info-soft: light-dark(#1f66c912, #62a8ff1c);
+
+  --color-series-1: light-dark(#5b47d6, #a293ff);
+  --color-series-2: light-dark(#0f8a86, #46c9c4);
+
+  --color-logo-light: light-dark(#8b7cf6, #d3ccff);
+  --color-logo-mid: light-dark(#5b47d6, #a293ff);
+  --color-logo-dark: light-dark(#372a8f, #6d5ae0);
+
+  /* Terminal palette */
+  --color-selection: light-dark(#5b47d640, #8b7cf659);
+  --color-ansi-black: light-dark(#17171c, #2b2b35);
+  --color-ansi-red: light-dark(#c2302f, #f4706d);
+  --color-ansi-green: light-dark(#107a4a, #3ecf8e);
+  --color-ansi-yellow: light-dark(#925f00, #f2b441);
+  --color-ansi-blue: light-dark(#1f66c9, #62a8ff);
+  --color-ansi-magenta: light-dark(#8a3fc0, #c58cf5);
+  --color-ansi-cyan: light-dark(#0f7f8a, #46c9c4);
+  --color-ansi-white: light-dark(#62626e, #c9c9d3);
+
+  --font-sans: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-base: 0.8125rem;
+  --text-base--line-height: 1.5;
+  --text-md: 0.875rem;
+  --text-md--line-height: 1.375;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 1px 2px light-dark(#0b0b140a, #0000004d);
+  --shadow-pop: 0 12px 32px light-dark(#0b0b1429, #000000a6), 0 2px 6px light-dark(#0b0b1414, #00000059);
+
+  --breakpoint-nav: 53.8125rem;
+  --breakpoint-mid: 62.5625rem;
+  --breakpoint-wide: 68.8125rem;
+
+  --grid-template-columns-shell: 14.5rem minmax(0, 1fr);
+  --grid-template-columns-aside: minmax(0, 1fr) 20rem;
+  --grid-template-columns-aside-lg: minmax(0, 1fr) 23.75rem;
+  --grid-template-columns-record: minmax(0, 1fr) 18.75rem;
+  --grid-template-columns-settings: 12.5rem minmax(0, 1fr);
+  --grid-template-columns-term: 5.625rem minmax(0, 1fr);
+  --grid-template-columns-fleet: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  --grid-template-columns-charts: repeat(auto-fit, minmax(min(100%, 26.25rem), 1fr));
+  --grid-template-columns-map-1: 17rem;
+  --grid-template-columns-map-2: repeat(2, 17rem);
+  --grid-template-columns-map-3: repeat(3, 17rem);
+  --grid-template-columns-map-4: repeat(4, 17rem);
+}
+
+@utility bg-dots {
+  background-image: radial-gradient(circle, var(--color-line-strong) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+@utility h-terminal {
+  height: calc(100dvh - 10rem);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  :root[data-color-mode='light'] {
+    color-scheme: light;
+  }
+  :root[data-color-mode='auto'] {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-bg font-sans text-base text-fg antialiased max-nav:text-md;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  a {
+    @apply text-accent hover:underline;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-1 outline-accent;
+  }
+  ::selection {
+    @apply bg-selection;
+  }
+  svg {
+    @apply shrink-0;
+  }
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+/* The star of a required field, drawn so that it is not part of the label's text. */
+@utility required-mark {
+  &::after {
+    content: ' *';
+    color: var(--color-bad);
+  }
+}
+/* The fleet map's links. */
+@utility wire-dashed {
+  stroke-dasharray: 5 5;
+}

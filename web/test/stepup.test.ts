@@ -4,7 +4,10 @@ import { getAssertion } from '../src/lib/webauthn'
 
 vi.mock('../src/lib/webauthn', () => ({ getAssertion: vi.fn(async () => ({ id: 'cred' })) }))
 
-const refusal = () => new Response(JSON.stringify({ error: { code: 'step_up_required', message: 'x' }, step_up: { id: 'stp_1', assertion_options: { challenge: 'c' } } }), { status: 403 })
+const refusal = () =>
+  new Response(JSON.stringify({ error: { code: 'step_up_required', message: 'x' }, step_up: { id: 'stp_1', assertion_options: { challenge: 'c' } } }), {
+    status: 403,
+  })
 
 function hub(...responses: Response[]) {
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => responses.shift()!)

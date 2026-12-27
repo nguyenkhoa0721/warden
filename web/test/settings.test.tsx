@@ -7,7 +7,9 @@ import { renderWithClient } from './util'
 
 vi.mock('../src/lib/webauthn', () => ({ getAssertion: vi.fn(async () => ({ id: 'cred' })) }))
 
-afterEach(() => { vi.unstubAllEnvs() })
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 /** A hub that wants a passkey before it takes a setting. */
 function hub(settings: unknown, saved: unknown = {}) {
@@ -23,14 +25,19 @@ function hub(settings: unknown, saved: unknown = {}) {
   return puts
 }
 
-const show = (at: string) => renderWithClient(
-  <MemoryRouter initialEntries={[at]}><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></MemoryRouter>,
-)
+const show = (at: string) =>
+  renderWithClient(
+    <MemoryRouter initialEntries={[at]}>
+      <Routes>
+        <Route path="/settings/:section?" element={<Settings />} />
+      </Routes>
+    </MemoryRouter>,
+  )
 
 it('saves administrator addresses behind a passkey and says when firewalls get them', async () => {
   const puts = hub({ network: { admin_cidrs: '203.0.113.10/32' } })
   show('/settings/network')
-  const input = await screen.findByLabelText('Administrator addresses') as HTMLInputElement
+  const input = (await screen.findByLabelText('Administrator addresses')) as HTMLInputElement
   expect(input.value).toBe('203.0.113.10/32')
   expect(screen.getByText(/A wrong entry can lock you out/)).toBeTruthy()
   expect(screen.queryByText(/with the next apply/)).toBeNull()
@@ -38,7 +45,10 @@ it('saves administrator addresses behind a passkey and says when firewalls get t
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
   expect(await screen.findByText(/with the next apply/)).toBeTruthy()
   const body = { network: { admin_cidrs: '203.0.113.10/32, 198.51.100.7' } }
-  expect(puts).toEqual([{ body, stepUp: undefined }, { body, stepUp: 'stp_1' }])
+  expect(puts).toEqual([
+    { body, stepUp: undefined },
+    { body, stepUp: 'stp_1' },
+  ])
   expect(getAssertion).toHaveBeenCalled()
 })
 
@@ -65,7 +75,12 @@ it('removes a stored secret only after a confirmation, behind a passkey', async 
   expect(puts).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
   const body = { alerts: { telegram_bot_token: '' } }
-  await waitFor(() => expect(puts).toEqual([{ body, stepUp: undefined }, { body, stepUp: 'stp_1' }]))
+  await waitFor(() =>
+    expect(puts).toEqual([
+      { body, stepUp: undefined },
+      { body, stepUp: 'stp_1' },
+    ]),
+  )
 })
 
 it.each([
@@ -77,7 +92,7 @@ it.each([
   vi.stubEnv('TZ', zone)
   const puts = hub({ alerts: { quiet_start: stored[0], quiet_end: stored[1] } })
   show('/settings/alerts')
-  const from = await screen.findByLabelText('Quiet hours from') as HTMLInputElement
+  const from = (await screen.findByLabelText('Quiet hours from')) as HTMLInputElement
   const to = screen.getByLabelText('Quiet hours to') as HTMLInputElement
   expect([from.value, to.value]).toEqual(shown)
   expect(screen.getAllByText((text) => text.includes(offset))).toHaveLength(2)

@@ -1,15 +1,16 @@
-import { useState } from 'react'
-import { AlertIcon, DotFillIcon } from '@primer/octicons-react'
-import { Button, Timeline } from '@primer/react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useApproval } from '../components/approval-context'
-import { ErrorBanner, IncidentState, Loaded, PageTitle, Section, Status, Time, Untrusted } from '../components/common'
+import { ErrorBanner, Loaded, PageTitle, Status, Time, Untrusted } from '../components/common'
 import { Field, FormDialog } from '../components/form'
 import { enc } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { useCan, useChange, useGet, useList } from '../lib/queries'
 import type { Change, IncidentDetail as Data } from '../lib/types'
 import { visible } from '../lib/untrusted'
+import { Button } from '../ui/button'
+import { Card } from '../ui/card'
+import { Moment, Timeline } from '../ui/list'
 import { ChangeRows } from './Changes'
 
 function Before({ id }: { id: string }) {
@@ -17,11 +18,20 @@ function Before({ id }: { id: string }) {
   const query = useList<Change>(['changes'], `/changes?incident_id=${enc(id)}&minutes=60`)
   return (
     <>
-      <p className="muted gap">{t('inc.beforeHelp')}</p>
-      <Loaded query={query} empty={t('empty.earlier')}>{(rows) => <ChangeRows changes={rows} />}</Loaded>
+      <p className="p-4 text-xs text-muted">{t('inc.beforeHelp')}</p>
+      <Loaded query={query} empty={<p className="p-4">{t('empty.earlier')}</p>}>
+        {(rows) => <ChangeRows changes={rows} />}
+      </Loaded>
     </>
   )
 }
+
+const Prop = ({ name, children }: { name: string; children: ReactNode }) => (
+  <div className="grid min-h-8.5 grid-cols-term items-center">
+    <dt className="text-xs text-muted">{name}</dt>
+    <dd className="min-w-0 wrap-anywhere">{children}</dd>
+  </div>
+)
 
 export function IncidentDetail() {
   const t = useT()
@@ -39,68 +49,120 @@ export function IncidentDetail() {
   return (
     <Loaded query={query}>
       {(inc) => (
-        <article className="with-props">
+        <article>
           <PageTitle detail title={visible(inc.title)}>
             {can ? (
               <>
-                {inc.status === 'closed' ? <Button onClick={() => setStep('reopen')}>{label.reopen}</Button> : (
+                {inc.status === 'closed' ? (
+                  <Button onClick={() => setStep('reopen')}>{label.reopen}</Button>
+                ) : (
                   <>
                     {inc.status === 'open' ? <Button onClick={() => setStep('acknowledge')}>{label.acknowledge}</Button> : null}
                     <Button onClick={() => setStep('close')}>{label.close}</Button>
                     {/* One isolate button: the suggested one when there is one. */}
                     {inc.suggested_actions?.some((a) => a.action === 'server.isolate') ? null : (
-                      <Button variant="danger" onClick={() => approve({ action: 'server.isolate', params: { server_ids: [inc.server_id] }, confirmNames: [inc.server_name] })}>{t('action.isolate')}</Button>
+                      <Button
+                        variant="danger"
+                        onClick={() => approve({ action: 'server.isolate', params: { server_ids: [inc.server_id] }, confirmNames: [inc.server_name] })}
+                      >
+                        {t('action.isolate')}
+                      </Button>
                     )}
                   </>
                 )}
               </>
             ) : null}
           </PageTitle>
-          <dl className="props">
-            <div><dt>{t('common.status')}</dt><dd><IncidentState status={inc.status} /></dd></div>
-            <div><dt>{t('inc.severity')}</dt><dd><Status value={inc.severity} prefix="sev" /></dd></div>
-            <div><dt>{t('common.server')}</dt><dd><Link to={`/servers/${enc(inc.server_id)}`}>{visible(inc.server_name)}</Link></dd></div>
-            <div><dt>{t('inc.opened')}</dt><dd><Time at={inc.opened_at} /></dd></div>
-            <div><dt>{t('inc.scoreLabel')}</dt><dd>{inc.score}</dd></div>
-          </dl>
-          <ErrorBanner error={mine.error} />
+          <div className="grid grid-cols-record items-start gap-x-6 gap-y-5 max-wide:grid-cols-1">
+            <div className="flex min-w-0 flex-col gap-3.5">
+              <ErrorBanner error={mine.error} />
+              {inc.suggested_actions?.length && can ? (
+                <Card title={t('inc.suggested')}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {inc.suggested_actions.map((a, i) => (
+                      <Button
+                        key={i}
+                        variant={a.action === 'server.isolate' ? 'danger' : 'secondary'}
+                        onClick={() =>
+                          approve({
+                            action: a.action,
+                            params: a.params,
+                            confirmNames: a.action === 'server.isolate' ? [inc.server_name] : undefined,
+                            askReason: a.action === 'server.release',
+                          })
+                        }
+                      >
+                        {visible(a.label)}
+                      </Button>
+                    ))}
+                  </div>
+                </Card>
+              ) : null}
 
-          {inc.suggested_actions?.length && can ? (
-            <Section title={t('inc.suggested')}>
-              <div className="row">
-                {inc.suggested_actions.map((a, i) => (
-                  <Button key={i} variant={a.action === 'server.isolate' ? 'danger' : 'default'} onClick={() => approve({ action: a.action, params: a.params, confirmNames: a.action === 'server.isolate' ? [inc.server_name] : undefined, askReason: a.action === 'server.release' })}>{visible(a.label)}</Button>
-                ))}
-              </div>
-            </Section>
-          ) : null}
+              <Card title={t('inc.timeline')} flush>
+                <Timeline>
+                  {inc.timeline.map((e) => (
+                    <Moment key={e.id} tone={e.severity === 'critical' ? 'bad' : e.severity === 'high' ? 'warn' : 'idle'}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong>{visible(e.title)}</strong>
+                        {can && e.kind.startsWith('login.') ? (
+                          <Button size="sm" onClick={() => mine.mutate(e.id)}>
+                            {t('inc.mine')}
+                          </Button>
+                        ) : null}
+                      </div>
+                      <div className="text-xs text-muted">
+                        {e.severity === 'critical' || e.severity === 'high' ? (
+                          <>
+                            <Status value={e.severity} prefix="sev" />{' '}
+                          </>
+                        ) : null}
+                        <Time at={e.at} /> · {visible(e.kind)}
+                      </div>
+                      {mine.isSuccess && mine.variables === e.id ? <p role="status">{t('inc.mineDone')}</p> : null}
+                      <Untrusted data={e.untrusted} />
+                    </Moment>
+                  ))}
+                </Timeline>
+              </Card>
 
-          <Section title={t('inc.before')}>
-            <Before id={id} />
-          </Section>
-
-          <Section title={t('inc.timeline')}>
-            <Timeline>
-              {inc.timeline.map((e) => (
-                <Timeline.Item key={e.id}>
-                  <Timeline.Badge>{e.severity === 'critical' || e.severity === 'high' ? <AlertIcon aria-label={e.severity} /> : <DotFillIcon />}</Timeline.Badge>
-                  <Timeline.Body>
-                    <div className="row between">
-                      <strong>{visible(e.title)}</strong>
-                      {can && e.kind.startsWith('login.') ? <Button size="small" onClick={() => mine.mutate(e.id)}>{t('inc.mine')}</Button> : null}
-                    </div>
-                    <div className="muted"><Time at={e.at} /> · {visible(e.kind)}</div>
-                    {mine.isSuccess && mine.variables === e.id ? <p role="status">{t('inc.mineDone')}</p> : null}
-                    <Untrusted data={e.untrusted} />
-                  </Timeline.Body>
-                </Timeline.Item>
-              ))}
-            </Timeline>
-          </Section>
+              <Card title={t('inc.before')} flush>
+                <Before id={id} />
+              </Card>
+            </div>
+            <dl className="rounded-lg border border-line bg-card p-4 shadow-card max-wide:order-first">
+              <Prop name={t('common.status')}>
+                <Status value={inc.status} />
+              </Prop>
+              <Prop name={t('inc.severity')}>
+                <Status value={inc.severity} prefix="sev" />
+              </Prop>
+              <Prop name={t('common.server')}>
+                <Link to={`/servers/${enc(inc.server_id)}`}>{visible(inc.server_name)}</Link>
+              </Prop>
+              <Prop name={t('inc.opened')}>
+                <Time at={inc.opened_at} />
+              </Prop>
+              <Prop name={t('inc.scoreLabel')}>{inc.score}</Prop>
+            </dl>
+          </div>
 
           {step ? (
-            <FormDialog title={label[step]} submit={label[step]} pending={act.isPending} error={act.error} onClose={() => setStep(undefined)}
-              onSubmit={() => act.mutate(step, { onSuccess: () => { setStep(undefined); setNote('') } })}>
+            <FormDialog
+              title={label[step]}
+              submit={label[step]}
+              pending={act.isPending}
+              error={act.error}
+              onClose={() => setStep(undefined)}
+              onSubmit={() =>
+                act.mutate(step, {
+                  onSuccess: () => {
+                    setStep(undefined)
+                    setNote('')
+                  },
+                })
+              }
+            >
               <Field label={t('common.note')} value={note} onChange={setNote} multiline />
             </FormDialog>
           ) : null}

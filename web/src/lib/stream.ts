@@ -5,11 +5,16 @@ type Kind = (typeof STREAM_EVENTS)[number]
 
 export function affected(kind: Kind, id: string): unknown[][] {
   switch (kind) {
-    case 'server': return [['servers'], ['server', id], ['overview'], ['connections'], ['firewall']]
-    case 'incident': return [['incidents'], ['incident', id], ['overview'], ['changes']]
-    case 'proposal': return [['proposals'], ['overview']]
-    case 'operation': return [['operation', id], ['operations'], ['firewall'], ['servers'], ['server']]
-    case 'ban': return [['bans'], ['overview']]
+    case 'server':
+      return [['servers'], ['server', id], ['overview'], ['connections'], ['firewall']]
+    case 'incident':
+      return [['incidents'], ['incident', id], ['overview'], ['changes']]
+    case 'proposal':
+      return [['proposals'], ['overview']]
+    case 'operation':
+      return [['operation', id], ['operations'], ['firewall'], ['servers'], ['server']]
+    case 'ban':
+      return [['bans'], ['overview']]
   }
 }
 
@@ -38,12 +43,19 @@ export function connectStream(client: QueryClient, onState: (up: boolean) => voi
     for (const kind of STREAM_EVENTS) {
       source.addEventListener(kind, (e) => {
         let id: unknown
-        try { id = (JSON.parse((e as MessageEvent<string>).data) as { id?: unknown }).id } catch { return }
+        try {
+          id = (JSON.parse((e as MessageEvent<string>).data) as { id?: unknown }).id
+        } catch {
+          return
+        }
         if (typeof id !== 'string') return
         for (const queryKey of affected(kind, id)) void client.invalidateQueries({ queryKey })
       })
     }
   }
   open()
-  return () => { clearTimeout(timer); source?.close() }
+  return () => {
+    clearTimeout(timer)
+    source?.close()
+  }
 }

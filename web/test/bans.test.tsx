@@ -16,13 +16,19 @@ beforeEach(() => {
     if (init.method !== 'GET') return refusal()
     if (url.includes('/session')) return new Response(JSON.stringify({ user: { id: 'u', name: 'n', role: 'operator' }, hub: {} }))
     const ban = (id: string, over: object) => ({ id, cidr: '10.0.0.0/8', reason: 'r', origin: 'manual', expires_at: new Date().toISOString(), ...over })
-    const bans = url.includes('/bans') ? rows.map((over, i) => ban(`ban_${i + 1}`, over))
-      : url.includes('/servers') ? [{ id: 's1', name: 'web-1' }] : []
+    const bans = url.includes('/bans') ? rows.map((over, i) => ban(`ban_${i + 1}`, over)) : url.includes('/servers') ? [{ id: 's1', name: 'web-1' }] : []
     return new Response(JSON.stringify({ items: bans }))
   })
 })
 
-const show = () => renderWithClient(<ApprovalContext.Provider value={approve}><MemoryRouter><Bans /></MemoryRouter></ApprovalContext.Provider>)
+const show = () =>
+  renderWithClient(
+    <ApprovalContext.Provider value={approve}>
+      <MemoryRouter>
+        <Bans />
+      </MemoryRouter>
+    </ApprovalContext.Provider>,
+  )
 
 it('asks for an approval when the hub will not block a range without one', async () => {
   show()
@@ -30,7 +36,11 @@ it('asks for an approval when the hub will not block a range without one', async
   fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox', { name: /IP or CIDR/ }), { target: { value: '198.51.0.0/16' } })
   fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox', { name: /Reason/ }), { target: { value: 'scan' } })
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Block address' }))
-  await waitFor(() => expect(approve).toHaveBeenCalledWith(expect.objectContaining({ action: 'ban.add_range', params: { cidr: '198.51.0.0/16', reason: 'scan', duration_seconds: 14400 } })))
+  await waitFor(() =>
+    expect(approve).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ban.add_range', params: { cidr: '198.51.0.0/16', reason: 'scan', duration_seconds: 14400 } }),
+    ),
+  )
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 

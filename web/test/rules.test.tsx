@@ -8,10 +8,31 @@ const rule: Rule = { id: 'r', name: '', source: { type: 'any' }, target: { type:
 const good: Rule = { ...rule, name: 'db', source: { type: 'server', value: 'a' }, target: { type: 'server', value: 'b' }, ports: '5432' }
 
 describe('rule validation', () => {
-  it.each([['80', true], ['80,443,8000-8010', true], ['65535', true], ['', false], ['0', false], ['65536', false], ['90-80', false], ['80,', false], ['http', false]])('ports %s', (text, ok) => {
+  it.each([
+    ['80', true],
+    ['80,443,8000-8010', true],
+    ['65535', true],
+    ['', false],
+    ['0', false],
+    ['65536', false],
+    ['90-80', false],
+    ['80,', false],
+    ['http', false],
+  ])('ports %s', (text, ok) => {
     expect(validPorts(text)).toBe(ok)
   })
-  it.each([['203.0.113.7', true], ['198.51.100.0/24', true], ['2001:db8::1', true], ['2001:db8::/32', true], ['203.0.113.256', false], ['203.0.113.0/33', false], ['10.0.0', false], ['2001:db8:::1', false], ['example.com', false], ['', false]])('address %s', (text, ok) => {
+  it.each([
+    ['203.0.113.7', true],
+    ['198.51.100.0/24', true],
+    ['2001:db8::1', true],
+    ['2001:db8::/32', true],
+    ['203.0.113.256', false],
+    ['203.0.113.0/33', false],
+    ['10.0.0', false],
+    ['2001:db8:::1', false],
+    ['example.com', false],
+    ['', false],
+  ])('address %s', (text, ok) => {
     expect(validCIDR(text)).toBe(ok)
   })
   it('refuses WireGuard without servers at both ends, and a CIDR target', () => {

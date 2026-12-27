@@ -6,7 +6,8 @@ export function validPorts(text: string): boolean {
   return parts.every((p) => {
     const m = /^(\d{1,5})(?:-(\d{1,5}))?$/.exec(p)
     if (!m) return false
-    const lo = Number(m[1]), hi = Number(m[2] ?? m[1])
+    const lo = Number(m[1]),
+      hi = Number(m[2] ?? m[1])
     return lo >= 1 && hi <= 65535 && lo <= hi
   })
 }
@@ -29,8 +30,7 @@ export function validCIDR(text: string): boolean {
 }
 
 /** WireGuard needs an agent at both ends. */
-export const canUseWireGuard = (source: Endpoint, target: Endpoint) =>
-  [source, target].every((e) => e.type === 'server' || e.type === 'group')
+export const canUseWireGuard = (source: Endpoint, target: Endpoint) => [source, target].every((e) => e.type === 'server' || e.type === 'group')
 
 export type RuleErrorKey = 'rule.errName' | 'rule.errSource' | 'rule.errTarget' | 'rule.errPorts' | 'rule.errPath' | 'rule.errCidr'
 

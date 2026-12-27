@@ -42,14 +42,15 @@ Warden builds on proven tools rather than replacing them: nftables for the firew
 
 ## Get started
 
-**Try the UI with sample data.** You need Node and pnpm:
+**Try the UI with sample data.** You need Node and Bun:
 
 ```sh
-pnpm --dir web install
-pnpm --dir web dev
+bun install --cwd web
+bun run --cwd web dev
+bun run --cwd web check   # lint, types and format
 ```
 
-**Install it for real.** You need Go 1.26, Node and pnpm on your computer, and a VPS for the hub with Ubuntu 22.04/24.04 or Debian 12.
+**Install it for real.** You need Go 1.26, Node and Bun on your computer, and a VPS for the hub with Ubuntu 22.04/24.04 or Debian 12.
 
 1. Build and sign a release, as described in [step 1 of the install guide](docs/install.md#1-create-the-release).
 2. Copy the release to the hub's VPS and install it:

@@ -9,7 +9,7 @@ proto:
 	PATH="$(CURDIR)/bin:$$PATH" bin/buf generate
 
 web:
-	cd web && pnpm install --frozen-lockfile && pnpm build
+	cd web && bun install --frozen-lockfile && bun run build
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o dist/ ./cmd/...
@@ -21,6 +21,7 @@ lint:
 	test -z "$$(gofmt -l cmd internal)"
 	go vet ./...
 	GOOS=linux go vet ./...
+	cd web && bun run check
 
 lab:
 	test/lab/run.sh $(LAB)

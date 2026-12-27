@@ -13,8 +13,7 @@ export function useList<T>(key: unknown[], path: string, enabled = true, refetch
   })
   return { ...q, data: q.data?.pages.flatMap((p) => p.items) }
 }
-export const useGet = <T>(key: unknown[], path: string, enabled = true) =>
-  useQuery({ queryKey: key, queryFn: () => get<T>(path), enabled })
+export const useGet = <T>(key: unknown[], path: string, enabled = true) => useQuery({ queryKey: key, queryFn: () => get<T>(path), enabled })
 
 /** Follows an operation until it is no longer running. */
 export const useOperation = (id: string | undefined) =>
@@ -30,7 +29,10 @@ export const useGroups = () => useList<Group>(['groups'], '/groups')
 
 export const useSession = () =>
   useQuery({
-    queryKey: ['session'], queryFn: () => get<Session>('/session'), retry: false, staleTime: 60_000,
+    queryKey: ['session'],
+    queryFn: () => get<Session>('/session'),
+    retry: false,
+    staleTime: 60_000,
     // Signed out, nothing may swap the screen by itself: setup shows recovery
     // codes exactly once, after the session already exists.
     refetchInterval: (q) => (q.state.data ? 60_000 : false),
@@ -49,7 +51,10 @@ export function useCan(role: Role): boolean {
 export function useChange<V = void, R = unknown>(fn: (v: V) => { method: string; path: string; body?: unknown }, invalidate: unknown[][] = []) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (v: V) => { const r = fn(v); return api<R>(r.method, r.path, r.body) },
+    mutationFn: (v: V) => {
+      const r = fn(v)
+      return api<R>(r.method, r.path, r.body)
+    },
     onSuccess: () => Promise.all(invalidate.map((queryKey) => client.invalidateQueries({ queryKey }))),
   })
 }

@@ -1,9 +1,12 @@
 // Every text of the interface, in one place.
 const messages = {
-  'nav.group.fleet': 'Fleet',
-  'nav.group.security': 'Security',
-  'nav.group.activity': 'Activity',
-  'nav.group.hub': 'Hub',
+  'nav.group.network': 'Network',
+  'nav.group.operations': 'Operations',
+  'nav.search': 'Search or jump to',
+  'nav.searchPlaceholder': 'Type a page or a server name',
+  'nav.pages': 'Pages',
+  'nav.account': 'Account menu',
+  'nav.activity': 'Activity sections',
   'nav.online': '{online} of {total} online',
   'nav.reconnecting': 'Reconnecting',
   'nav.overview': 'Overview',
@@ -51,6 +54,8 @@ const messages = {
   'common.detail': 'Details',
   'common.confirmDelete': 'Delete “{name}”? This cannot be undone.',
   'common.rows': '{n} rows',
+  'common.noMatch': 'Nothing matches.',
+  'common.group': 'Group',
 
   'err.network': 'Cannot reach the hub. Check your network and try again.',
   'err.forbidden': 'Your role does not allow this. Ask an owner.',
@@ -159,7 +164,8 @@ const messages = {
   'block.bansHelp': 'The server is not enforcing the ban list yet.',
 
   'srv.unconfirmed': 'Addresses to confirm',
-  'srv.unconfirmedHelp': 'The server says these are its addresses, but the hub has not seen it connect from them. Confirm one only if you know it belongs to this machine, for example from your provider’s console. Until then other servers’ firewalls do not trust it.',
+  'srv.unconfirmedHelp':
+    'The server says these are its addresses, but the hub has not seen it connect from them. Confirm one only if you know it belongs to this machine, for example from your provider’s console. Until then other servers’ firewalls do not trust it.',
   'srv.unconfirmedWait': 'The server has not reported yet. Run the install command, then confirm its addresses here.',
   'srv.unconfirmedGo': 'Review and confirm the addresses',
   'srv.confirm': 'Confirm',
@@ -200,9 +206,12 @@ const messages = {
 
   'apr.done': 'Mark as done',
   'apr.manual': 'Do this by hand on the server',
-  'apr.how.ssh_key.remove': 'SSH to the server, open the authorized_keys of the user named in the proposal and delete the line with that key. Keep the key Coolify uses. Test a new login before closing your session.',
-  'apr.how.job.remove': 'SSH to the server and find the job in the user’s crontab, in /etc/cron.d or among systemd timers. Read it first, then delete or disable it.',
-  'apr.how.packages.update': 'SSH to the server and update with its package manager (apt or dnf). Read the package list before accepting, and reboot if required.',
+  'apr.how.ssh_key.remove':
+    'SSH to the server, open the authorized_keys of the user named in the proposal and delete the line with that key. Keep the key Coolify uses. Test a new login before closing your session.',
+  'apr.how.job.remove':
+    'SSH to the server and find the job in the user’s crontab, in /etc/cron.d or among systemd timers. Read it first, then delete or disable it.',
+  'apr.how.packages.update':
+    'SSH to the server and update with its package manager (apt or dnf). Read the package list before accepting, and reboot if required.',
 
   'status.done': 'Done',
 
@@ -231,18 +240,21 @@ const messages = {
   'rdy.trust': 'Trust the standby hub',
   'rdy.trustHelp': 'Servers will accept this standby hub if the primary dies.',
 
-  'fw.outdated': '{names}: the addresses of the newest servers are not known there yet, so those servers could still be banned. Applying the current rules again refreshes the list.',
+  'fw.outdated':
+    '{names}: the addresses of the newest servers are not known there yet, so those servers could still be banned. Applying the current rules again refreshes the list.',
   'fw.reapply': 'Apply current rules again',
 
   'set.detect': 'Detection',
   'set.autoFreeze': 'Pause intruders automatically',
-  'set.autoFreezeHelp': 'When an incident is certain enough to be a miner or an intruder, Warden pauses that container or process and tells you. Nothing is deleted, and you can resume it.',
+  'set.autoFreezeHelp':
+    'When an incident is certain enough to be a miner or an intruder, Warden pauses that container or process and tells you. Nothing is deleted, and you can resume it.',
   'set.autoFreezeHold': 'Resuming something by hand pauses automatic freezing on that server for 24 hours.',
   'set.on': 'On',
   'set.off': 'Off',
   'set.network': 'Network',
   'set.f.admin_cidrs': 'Administrator addresses',
-  'set.adminHelp': 'These addresses can always reach SSH and are never banned. A wrong entry can lock you out, so keep at least one address you really use. Addresses or CIDR ranges, separated by commas; at most 100, no wider than /16 (IPv4) or /48 (IPv6).',
+  'set.adminHelp':
+    'These addresses can always reach SSH and are never banned. A wrong entry can lock you out, so keep at least one address you really use. Addresses or CIDR ranges, separated by commas; at most 100, no wider than /16 (IPv4) or /48 (IPv6).',
   'set.f.mcp_cidrs': 'AI client addresses',
   'set.mcpHelp': 'More addresses AI clients may connect from, besides the administrator addresses. Separated by commas.',
   'set.adminApply': 'Saved. Firewalls get these addresses with the next apply.',
@@ -450,6 +462,10 @@ const messages = {
   'ov.waiting': 'Waiting for approval',
   'ov.blocked': 'Blocked in 24 hours',
   'ov.map': 'Fleet map',
+  'ov.fleet': 'Fleet',
+  'ov.view': 'Fleet view',
+  'ov.asList': 'List',
+  'ov.asMap': 'Map',
   'ov.recent': 'Recent changes',
   'ov.noChanges': 'No changes recorded yet.',
   'ov.seeAll': 'See all',
@@ -479,7 +495,7 @@ const messages = {
   'srv.lastSeen': 'Last seen',
   'srv.fwMode': 'Firewall',
   'srv.safeMode': 'Safe mode',
-  'srv.charts': 'Charts',
+  'srv.charts': 'Metrics',
   'srv.containers': 'Containers',
   'srv.processes': 'Processes',
   'srv.logins': 'Logins',
@@ -524,16 +540,21 @@ const messages = {
   'srv.needUpdate': 'Enter a name.',
 
   'chart.range': 'Time range',
-  'chart.cpu': 'CPU (%)',
-  'chart.memory': 'Memory (%)',
-  'chart.disk': 'Disk (%)',
+  'chart.cpu': 'CPU',
+  'chart.memory': 'Memory',
+  'chart.disk': 'Disk',
   'chart.net_rx': 'Network in',
   'chart.net_tx': 'Network out',
   'chart.load1': 'Load (1 min)',
-  'chart.max': 'Highest {max}',
-  'chart.markers': 'Vertical lines mark changes',
+  'chart.max': 'Peak {max}',
+  'chart.network': 'Network',
+  'chart.in': 'In',
+  'chart.out': 'Out',
+  'chart.markers': 'Dashed lines mark changes. Point at a chart to read it.',
 
   'inc.severity': 'Severity',
+  'inc.title': 'Incident',
+  'inc.details': 'Details',
   'inc.opened': 'Opened',
   'inc.score': 'Score {n}',
   'inc.scoreLabel': 'Score',
@@ -620,6 +641,10 @@ const messages = {
   'rule.errCidr': 'Enter a valid address, such as 203.0.113.7 or 198.51.100.0/24.',
 
   'con.diagram': 'Connection diagram',
+  'con.links': 'Map and links',
+  'con.check': 'Check a path',
+  'con.tabs': 'Connection views',
+  'con.pick': 'Choose two servers to compare paths and set the route.',
   'con.route': 'Route',
   'con.latency': 'Latency',
   'con.direct': 'Direct',
@@ -651,6 +676,7 @@ const messages = {
   'ban.expires': 'Expires',
   'ban.unban': 'Unblock',
   'ban.list': 'Blocked',
+  'ban.tabs': 'Address lists',
   'ban.allow': 'Allowlist',
   'ban.allowHelp': 'These addresses are never blocked. Saving needs your passkey.',
   'ban.allowSave': 'Save allowlist',
@@ -702,6 +728,8 @@ const messages = {
   'set.groups': 'Server groups',
   'set.appearance': 'Appearance',
   'set.sections': 'Settings sections',
+  'set.account': 'Account',
+  'set.hub': 'Hub',
   'set.role': 'Role',
   'set.addUser': 'Add user',
   'set.addPasskey': 'Add passkey',
@@ -741,7 +769,7 @@ const messages = {
   'term.closed': 'Session closed. Open a new one from the server page.',
   'term.back': 'Back to the server',
 
-  'notFound': 'This page does not exist.',
+  notFound: 'This page does not exist.',
 } satisfies Record<string, string>
 
 export type Key = keyof typeof messages
@@ -755,7 +783,7 @@ export const t: T = (key, vars) => {
 export const useT = (): T => t
 
 /** A dictionary entry for a value the hub sent, or the value itself. */
-export const lookup = (t: T, prefix: string, value: string): string => {
+export const lookup = (translate: T, prefix: string, value: string): string => {
   const key = `${prefix}.${value}`
-  return key in messages ? t(key as Key) : value
+  return key in messages ? translate(key as Key) : value
 }

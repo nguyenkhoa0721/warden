@@ -10,7 +10,11 @@ import { fakeHub, renderWithClient } from './util'
 
 const session = () => ({ user: { id: 'u', name: 'n', role: 'owner' }, hub: {} })
 const show = (ui: React.ReactNode, approve = vi.fn()) => {
-  renderWithClient(<ApprovalContext.Provider value={approve}><MemoryRouter>{ui}</MemoryRouter></ApprovalContext.Provider>)
+  renderWithClient(
+    <ApprovalContext.Provider value={approve}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </ApprovalContext.Provider>,
+  )
   return approve
 }
 
@@ -30,8 +34,14 @@ it('offers nothing to a server that has to be enrolled again', async () => {
 
 it('asks every server that can follow, from the readiness page', async () => {
   fakeHub({
-    'GET /session': session, 'GET /readiness': () => ({ items: [{ id: 'not-following', level: 'danger', title: 't', detail: 'd', fix: '' }], hub: { replication_configured: true, peer_configured: false } }),
-    'GET /probes?limit=200': () => ({ items: [] }), 'GET /alerts/status?limit=200': () => ({ items: [] }), 'GET /defence': () => ({ active: false, zones: [] }),
+    'GET /session': session,
+    'GET /readiness': () => ({
+      items: [{ id: 'not-following', level: 'danger', title: 't', detail: 'd', fix: '' }],
+      hub: { replication_configured: true, peer_configured: false },
+    }),
+    'GET /probes?limit=200': () => ({ items: [] }),
+    'GET /alerts/status?limit=200': () => ({ items: [] }),
+    'GET /defence': () => ({ active: false, zones: [] }),
   })
   const approve = show(<Readiness />)
   fireEvent.click(await screen.findByRole('button', { name: 'Ask to follow this hub' }))

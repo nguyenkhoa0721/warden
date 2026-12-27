@@ -1,5 +1,4 @@
 import { lazy, Suspense, type ComponentType } from 'react'
-import { Spinner } from '@primer/react'
 import { Navigate, Route, Routes } from 'react-router'
 import { ApprovalProvider } from './components/ApprovalProvider'
 import { Empty, ErrorBanner } from './components/base'
@@ -7,9 +6,9 @@ import { Layout } from './components/Layout'
 import { ApiError } from './lib/api'
 import { useT } from './lib/i18n'
 import { useSession } from './lib/queries'
+import { Spinner } from './ui/feedback'
 
-const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(async () => ({ default: (await load())[name] }))
+const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(async () => ({ default: (await load())[name] }))
 
 const Setup = named(() => import('./views/Auth'), 'Setup')
 const Login = named(() => import('./views/Auth'), 'Login')
@@ -32,7 +31,11 @@ const Settings = named(() => import('./views/Settings'), 'Settings')
 export function App() {
   const t = useT()
   const session = useSession()
-  const loading = <div className="center" role="status"><Spinner srText={t('common.loading')} /></div>
+  const loading = (
+    <div className="flex justify-center py-12 text-muted" role="status">
+      <Spinner label={t('common.loading')} />
+    </div>
+  )
 
   if (session.isPending) return loading
   const signedOut = session.error instanceof ApiError && session.error.status === 401

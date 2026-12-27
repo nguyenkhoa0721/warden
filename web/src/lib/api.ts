@@ -2,7 +2,13 @@ import { getAssertion } from '../lib/webauthn'
 import type { Page } from './types'
 
 export class ApiError extends Error {
-  constructor(readonly code: string, message: string, readonly status: number, readonly stepUp?: StepUp, readonly reason?: string) {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status: number,
+    readonly stepUp?: StepUp,
+    readonly reason?: string,
+  ) {
     super(message)
   }
 }
@@ -12,7 +18,9 @@ let skewMs = 0
 export const serverNow = () => Date.now() + skewMs
 
 let onUnauthenticated = () => {}
-export function setUnauthenticatedHandler(fn: () => void) { onUnauthenticated = fn }
+export function setUnauthenticatedHandler(fn: () => void) {
+  onUnauthenticated = fn
+}
 
 type StepUp = { id: string; assertion_options: unknown }
 type ErrorBody = { error?: { code?: string; message?: string; reason?: string }; step_up?: StepUp }
@@ -53,7 +61,11 @@ async function send<T>(method: string, path: string, headers: Record<string, str
   }
   const text = await res.text()
   let data: unknown
-  try { data = text ? JSON.parse(text) : undefined } catch { data = undefined }
+  try {
+    data = text ? JSON.parse(text) : undefined
+  } catch {
+    data = undefined
+  }
   if (!res.ok) {
     const { error: err, step_up: stepUp } = (data as ErrorBody | undefined) ?? {}
     if (res.status === 401 && path !== '/session') onUnauthenticated()

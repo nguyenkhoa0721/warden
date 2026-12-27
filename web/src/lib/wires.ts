@@ -1,7 +1,10 @@
 /** A card's place on the fleet map, in columns and rows. */
-export interface Cell { col: number; row: number }
+export interface Cell {
+  col: number
+  row: number
+}
 
-export const CARD = { w: 280, h: 164, gapX: 64, gapY: 56 }
+export const CARD = { w: 272, h: 156, gapX: 56, gapY: 48 }
 type Point = [number, number]
 
 const left = (c: Cell) => c.col * (CARD.w + CARD.gapX)
@@ -14,7 +17,10 @@ function rounded(points: Point[]): string {
   let previous = start!
   rest.forEach((p, i) => {
     const next = rest[i + 1]
-    if (!next) { d += `L${p[0]} ${p[1]}`; return }
+    if (!next) {
+      d += `L${p[0]} ${p[1]}`
+      return
+    }
     const cut = (to: Point): Point => {
       const length = Math.hypot(to[0] - p[0], to[1] - p[1]) || 1
       const r = Math.min(10, length / 2)
@@ -40,12 +46,33 @@ export function wire(from: Cell, to: Cell, lane: number): string {
   if (a.row === b.row) {
     if (b.col - a.col === 1) {
       const y = top(a) + CARD.h / 2 + lane * 14
-      return rounded([[left(a) + CARD.w, y], [left(b), y]])
+      return rounded([
+        [left(a) + CARD.w, y],
+        [left(b), y],
+      ])
     }
-    return rounded([[x(a), below], [x(a), gap], [x(b), gap], [x(b), below]])
+    return rounded([
+      [x(a), below],
+      [x(a), gap],
+      [x(b), gap],
+      [x(b), below],
+    ])
   }
-  if (b.row - a.row === 1) return rounded([[x(a), below], [x(a), gap], [x(b), gap], [x(b), top(b)]])
+  if (b.row - a.row === 1)
+    return rounded([
+      [x(a), below],
+      [x(a), gap],
+      [x(b), gap],
+      [x(b), top(b)],
+    ])
   const side = (b.col > 0 ? left(b) - CARD.gapX / 2 : left(b) + CARD.w + CARD.gapX / 2) + lane * 6
   const above = top(b) - CARD.gapY / 2 + lane * 6
-  return rounded([[x(a), below], [x(a), gap], [side, gap], [side, above], [x(b), above], [x(b), top(b)]])
+  return rounded([
+    [x(a), below],
+    [x(a), gap],
+    [side, gap],
+    [side, above],
+    [x(b), above],
+    [x(b), top(b)],
+  ])
 }

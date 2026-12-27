@@ -14,8 +14,7 @@ export function b64urlEncode(buf: ArrayBuffer): string {
 }
 
 type Descriptor = { id: string; type: 'public-key'; transports?: AuthenticatorTransport[] }
-const descriptors = (list: unknown) =>
-  (list as Descriptor[] | undefined)?.map((d) => ({ ...d, id: b64urlDecode(d.id) }))
+const descriptors = (list: unknown) => (list as Descriptor[] | undefined)?.map((d) => ({ ...d, id: b64urlDecode(d.id) }))
 
 // go-webauthn wraps options in {publicKey}; accept both.
 const unwrap = (options: unknown): Json => {
@@ -41,9 +40,10 @@ function toJSON(cred: Credential): unknown {
 
 export async function getAssertion(options: unknown): Promise<unknown> {
   const o = unwrap(options)
-  const publicKey = typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function'
-    ? PublicKeyCredential.parseRequestOptionsFromJSON(o as unknown as PublicKeyCredentialRequestOptionsJSON)
-    : ({ ...o, challenge: b64urlDecode(o.challenge as string), allowCredentials: descriptors(o.allowCredentials) } as PublicKeyCredentialRequestOptions)
+  const publicKey =
+    typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function'
+      ? PublicKeyCredential.parseRequestOptionsFromJSON(o as unknown as PublicKeyCredentialRequestOptionsJSON)
+      : ({ ...o, challenge: b64urlDecode(o.challenge as string), allowCredentials: descriptors(o.allowCredentials) } as PublicKeyCredentialRequestOptions)
   const cred = await navigator.credentials.get({ publicKey })
   if (!cred) throw new Error('no credential')
   return toJSON(cred)
@@ -52,9 +52,15 @@ export async function getAssertion(options: unknown): Promise<unknown> {
 export async function createCredential(options: unknown): Promise<unknown> {
   const o = unwrap(options)
   const user = o.user as Json
-  const publicKey = typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function'
-    ? PublicKeyCredential.parseCreationOptionsFromJSON(o as unknown as PublicKeyCredentialCreationOptionsJSON)
-    : ({ ...o, challenge: b64urlDecode(o.challenge as string), user: { ...user, id: b64urlDecode(user.id as string) }, excludeCredentials: descriptors(o.excludeCredentials) } as unknown as PublicKeyCredentialCreationOptions)
+  const publicKey =
+    typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function'
+      ? PublicKeyCredential.parseCreationOptionsFromJSON(o as unknown as PublicKeyCredentialCreationOptionsJSON)
+      : ({
+          ...o,
+          challenge: b64urlDecode(o.challenge as string),
+          user: { ...user, id: b64urlDecode(user.id as string) },
+          excludeCredentials: descriptors(o.excludeCredentials),
+        } as unknown as PublicKeyCredentialCreationOptions)
   const cred = await navigator.credentials.create({ publicKey })
   if (!cred) throw new Error('no credential')
   return toJSON(cred)

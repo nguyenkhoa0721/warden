@@ -11,15 +11,32 @@ import { ServerDetail } from '../src/views/ServerDetail'
 import { fakeHub, renderWithClient } from './util'
 
 const session = () => ({ user: { id: 'u', name: 'Linh', role: 'owner' }, hub: { standby: false, version: 't', term: 1 } })
-const show = (path: string, route: string, element: React.ReactNode) => renderWithClient(
-  <ApprovalContext.Provider value={vi.fn()}>
-    <MemoryRouter initialEntries={[path]}><Routes><Route path={route} element={element} /></Routes></MemoryRouter>
-  </ApprovalContext.Provider>,
-)
+const show = (path: string, route: string, element: React.ReactNode) =>
+  renderWithClient(
+    <ApprovalContext.Provider value={vi.fn()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={route} element={element} />
+        </Routes>
+      </MemoryRouter>
+    </ApprovalContext.Provider>,
+  )
 const page = (tab: string, items: unknown[]) => {
   fakeHub({
-    'GET /session': session, 'GET /groups?limit=200': () => ({ items: [] }),
-    'GET /servers/s1': () => ({ id: 's1', name: 'n', status: 'online', group_ids: [], public_ips: [], private_ips: [], mesh_ip: '', os: '', unconfirmed_ips: [], bans_enforced: true }),
+    'GET /session': session,
+    'GET /groups?limit=200': () => ({ items: [] }),
+    'GET /servers/s1': () => ({
+      id: 's1',
+      name: 'n',
+      status: 'online',
+      group_ids: [],
+      public_ips: [],
+      private_ips: [],
+      mesh_ip: '',
+      os: '',
+      unconfirmed_ips: [],
+      bans_enforced: true,
+    }),
     [`GET /servers/s1/${tab}?limit=200`]: () => ({ items }),
   })
   show(`/servers/s1/${tab}`, '/servers/:id/:tab?', <ServerDetail />)
@@ -30,23 +47,31 @@ it('puts the load before a command that is cut, with the whole of it at hand', a
   page('processes', [{ pid: 4, start_ticks: '1', cpu_percent: 1, memory_bytes: 1, untrusted: { user: 'root', command } }])
   const cell = await screen.findByTitle(command)
   expect(cell.tabIndex).toBe(0)
-  expect(screen.getAllByRole('columnheader').map((h) => h.textContent!.trim()).slice(0, 5)).toEqual(['PID', 'User', 'CPU', 'Memory', 'Command'])
+  expect(
+    screen
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent.trim())
+      .slice(0, 5),
+  ).toEqual(['PID', 'User', 'CPU', 'Memory', 'Command'])
 })
 
 it('shows a session that ended as that, not as a failure', async () => {
   page('logins', [{ id: 'l', at: new Date().toISOString(), result: 'ended', untrusted: { user: 'deploy' } }])
-  expect((await screen.findByText('Ended')).closest('.danger-text')).toBeNull()
+  expect((await screen.findByText('Ended')).closest('.text-bad')).toBeNull()
   expect(screen.queryByText('Failure')).toBeNull()
 })
 
 it('names servers and known actions in the audit log', async () => {
   const at = new Date().toISOString()
   fakeHub({
-    'GET /session': session, 'GET /servers?limit=200': () => ({ items: [{ id: 'srv_5', name: 'db-tortoise' }] }),
-    'GET /audit?limit=200': () => ({ items: [
-      { id: '1', at, actor: 'Linh', action: 'server.isolate', target: 'db-tortoise (srv_5)' },
-      { id: '2', at, actor: 'hub', action: 'something.new', target: 'x' },
-    ] }),
+    'GET /session': session,
+    'GET /servers?limit=200': () => ({ items: [{ id: 'srv_5', name: 'db-tortoise' }] }),
+    'GET /audit?limit=200': () => ({
+      items: [
+        { id: '1', at, actor: 'Linh', action: 'server.isolate', target: 'db-tortoise (srv_5)' },
+        { id: '2', at, actor: 'hub', action: 'something.new', target: 'x' },
+      ],
+    }),
   })
   show('/audit', '/audit', <Audit />)
   expect((await screen.findByTitle('srv_5')).textContent).toBe('db-tortoise')

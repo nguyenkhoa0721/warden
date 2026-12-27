@@ -1,8 +1,8 @@
-import { Banner } from '@primer/react/experimental'
 import { Link } from 'react-router'
 import { useT } from '../lib/i18n'
 import type { Server } from '../lib/types'
 import { visible } from '../lib/untrusted'
+import { Callout } from '../ui/feedback'
 
 const observing = (s: Server) => s.firewall_mode !== 'enforce'
 
@@ -16,8 +16,18 @@ export function NotBlocking({ servers, named }: { servers: Server[]; named?: boo
   const list = (rows: Server[]) => (named ? `${rows.map((s) => visible(s.name)).join(', ')}. ` : '')
   return (
     <>
-      {all.length ? <Banner className="gap" variant="warning" title={t('block.nothing')} description={<>{list(all)}{t('block.observe')} <Link to="/firewall">{t('block.enforce')}</Link></>} /> : null}
-      {bans.length ? <Banner className="gap" variant="warning" title={t('block.bans')} description={<>{list(bans)}{t('block.bansHelp')}</>} /> : null}
+      {all.length ? (
+        <Callout title={t('block.nothing')}>
+          {list(all)}
+          {t('block.observe')} <Link to="/firewall">{t('block.enforce')}</Link>
+        </Callout>
+      ) : null}
+      {bans.length ? (
+        <Callout title={t('block.bans')}>
+          {list(bans)}
+          {t('block.bansHelp')}
+        </Callout>
+      ) : null}
     </>
   )
 }

@@ -7,7 +7,10 @@ export function colourReader(parent: HTMLElement): { read: (value: string) => st
   probe.hidden = true
   parent.append(probe)
   return {
-    read: (value) => { probe.style.color = value; return getComputedStyle(probe).color || 'currentcolor' },
+    read: (value) => {
+      probe.style.color = value
+      return getComputedStyle(probe).color || 'currentcolor'
+    },
     done: () => probe.remove(),
   }
 }

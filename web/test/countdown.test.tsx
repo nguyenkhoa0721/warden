@@ -4,9 +4,16 @@ import { ConfirmBanner } from '../src/components/ConfirmBanner'
 import { fakeHub, renderWithClient } from './util'
 
 const LIST = 'GET /operations?status=awaiting_confirmation&limit=200'
-const waiting = (seconds: number) => ({ id: 'op_1', status: 'awaiting_confirmation', servers: [], confirm_by: new Date(Date.now() + seconds * 1000).toISOString() })
+const waiting = (seconds: number) => ({
+  id: 'op_1',
+  status: 'awaiting_confirmation',
+  servers: [],
+  confirm_by: new Date(Date.now() + seconds * 1000).toISOString(),
+})
 
-afterEach(() => { sessionStorage.clear() })
+afterEach(() => {
+  sessionStorage.clear()
+})
 
 describe('firewall countdown', () => {
   it('shows what the hub lists as pending, whichever device started it, and keeps it', async () => {
@@ -14,7 +21,10 @@ describe('firewall countdown', () => {
     const calls = fakeHub({
       [LIST]: () => ({ items: [op] }),
       'GET /operations/op_1': () => op,
-      'POST /operations/op_1/confirm': () => { op = { id: 'op_1', status: 'succeeded', servers: [] }; return {} },
+      'POST /operations/op_1/confirm': () => {
+        op = { id: 'op_1', status: 'succeeded', servers: [] }
+        return {}
+      },
     })
     renderWithClient(<ConfirmBanner />)
     expect((await screen.findByRole('timer')).textContent).toMatch(/0:4[12]/)
@@ -39,7 +49,11 @@ describe('firewall countdown', () => {
     fakeHub({
       [LIST]: () => ({ items: [] }),
       'GET /servers?limit=200': () => ({ items: [{ id: 'srv_5', name: 'db-tortoise' }] }),
-      'GET /operations/op_9': () => ({ id: 'op_9', status: 'rolled_back', servers: [{ server_id: 'srv_5', status: 'rolled_back', error: 'not confirmed in time' }] }),
+      'GET /operations/op_9': () => ({
+        id: 'op_9',
+        status: 'rolled_back',
+        servers: [{ server_id: 'srv_5', status: 'rolled_back', error: 'not confirmed in time' }],
+      }),
     })
     renderWithClient(<ConfirmBanner />)
     expect(await screen.findByText('The firewall went back to the previous rules by itself.')).toBeTruthy()
@@ -52,7 +66,10 @@ describe('firewall countdown', () => {
     fakeHub({
       [LIST]: () => ({ items: [op] }),
       'GET /operations/op_1': () => op,
-      'POST /operations/op_1/rollback': () => { op = { id: 'op_1', status: 'rolled_back', servers: [] }; return {} },
+      'POST /operations/op_1/rollback': () => {
+        op = { id: 'op_1', status: 'rolled_back', servers: [] }
+        return {}
+      },
     })
     renderWithClient(<ConfirmBanner />)
     fireEvent.click(await screen.findByRole('button', { name: 'Roll back' }))

@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
-import { Banner, Blankslate } from '@primer/react/experimental'
 import { Link } from 'react-router'
 import { ApiError } from '../lib/api'
 import { useT, type T } from '../lib/i18n'
+import { Button } from '../ui/button'
+import { Callout } from '../ui/feedback'
+
+export { Empty } from '../ui/feedback'
 
 export function errorText(t: T, error: unknown): string {
   if (error instanceof ApiError) {
@@ -19,18 +21,19 @@ export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () =
   const t = useT()
   if (!error) return null
   return (
-    <Banner variant="critical" title={errorText(t, error)} className="gap"
-      description={error instanceof ApiError && error.reason === 'no_admin_address' ? <Link to="/settings/network">{t('set.adminGo')}</Link> : undefined}
-      primaryAction={onRetry ? <Banner.PrimaryAction onClick={onRetry}>{t('common.retry')}</Banner.PrimaryAction> : undefined} />
+    <Callout
+      tone="bad"
+      role="alert"
+      title={errorText(t, error)}
+      actions={
+        onRetry ? (
+          <Button size="sm" onClick={onRetry}>
+            {t('common.retry')}
+          </Button>
+        ) : undefined
+      }
+    >
+      {error instanceof ApiError && error.reason === 'no_admin_address' ? <Link to="/settings/network">{t('set.adminGo')}</Link> : null}
+    </Callout>
   )
 }
-
-/** Says what is missing and, where there is one, what to do about it. */
-export const Empty = ({ title, text, children }: { title?: string; text: string; children?: ReactNode }) => (
-  <Blankslate border narrow>
-    {title ? <Blankslate.Heading>{title}</Blankslate.Heading> : null}
-    <Blankslate.Description>{text}</Blankslate.Description>
-    {children ? <div className="empty-action">{children}</div> : null}
-  </Blankslate>
-)
-

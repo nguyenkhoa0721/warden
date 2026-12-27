@@ -11,17 +11,25 @@ vi.mock('@xterm/xterm', () => ({
     cols = 80
     rows = 24
     options = xterm.options
-    constructor(options: object) { Object.assign(xterm.options, options) }
+    constructor(options: object) {
+      Object.assign(xterm.options, options)
+    }
     loadAddon() {}
     open() {}
     focus() {}
-    write() { xterm.written++ }
+    write() {
+      xterm.written++
+    }
     onData() {}
     onResize() {}
     dispose() {}
   },
 }))
-vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} } }))
+vi.mock('@xterm/addon-fit', () => ({
+  FitAddon: class {
+    fit() {}
+  },
+}))
 
 class Socket {
   static OPEN = 1
@@ -30,7 +38,9 @@ class Socket {
   onopen?: () => void
   onclose: (() => void) | null = null
   onmessage?: (e: { data: ArrayBuffer }) => void
-  constructor() { Socket.last = this }
+  constructor() {
+    Socket.last = this
+  }
   send() {}
   close() {}
 }
@@ -38,14 +48,26 @@ class Socket {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.stubGlobal('WebSocket', Socket)
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   fakeHub({ 'GET /servers/s1': () => ({ id: 's1', name: 'db-tortoise' }) })
 })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 async function open() {
   renderWithClient(
-    <MemoryRouter initialEntries={['/terminal/trm_1?server=s1&user=root']}><Routes><Route path="/terminal/:id" element={<Terminal />} /></Routes></MemoryRouter>,
+    <MemoryRouter initialEntries={['/terminal/trm_1?server=s1&user=root']}>
+      <Routes>
+        <Route path="/terminal/:id" element={<Terminal />} />
+      </Routes>
+    </MemoryRouter>,
   )
   await act(() => vi.advanceTimersByTimeAsync(10))
   act(() => Socket.last.onopen!())
@@ -76,10 +98,12 @@ it('says when connecting is slow, and when the session closes', async () => {
 
 it('repaints when the theme changes', async () => {
   const root = document.documentElement
-  root.style.setProperty('--bgColor-default', '#ffffff')
+  root.style.setProperty('--color-bg', '#ffffff')
   await open()
   expect(xterm.options.theme?.background).toBe('rgb(255, 255, 255)')
-  root.style.setProperty('--bgColor-default', '#0d1117')
-  await act(async () => { root.dataset.colorMode = 'dark' })
+  root.style.setProperty('--color-bg', '#0d1117')
+  await act(async () => {
+    root.dataset.colorMode = 'dark'
+  })
   expect(xterm.options.theme?.background).toBe('rgb(13, 17, 23)')
 })

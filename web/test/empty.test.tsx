@@ -9,21 +9,32 @@ import { Servers } from '../src/views/Servers'
 import { Settings } from '../src/views/Settings'
 import { fakeHub, renderWithClient } from './util'
 
-const session = (role = 'owner') => () => ({ user: { id: 'u', name: 'Linh', role }, hub: { standby: false, version: 't', term: 1 } })
+const session =
+  (role = 'owner') =>
+  () => ({ user: { id: 'u', name: 'Linh', role }, hub: { standby: false, version: 't', term: 1 } })
 const none = () => ({ items: [] })
 /** A hub nobody has added a server to. */
 const fresh = (role?: string) => ({
-  'GET /session': session(role), 'GET /servers?limit=200': none, 'GET /servers': none, 'GET /groups?limit=200': none, 'GET /groups': none,
+  'GET /session': session(role),
+  'GET /servers?limit=200': none,
+  'GET /servers': none,
+  'GET /groups?limit=200': none,
+  'GET /groups': none,
   'GET /overview': () => ({ servers: { total: 0, online: 0, offline: 0, isolated: 0 }, open_incidents: [], pending_proposals: 0, bans_24h: 0, attention: [] }),
   'GET /connections': () => ({ nodes: [], edges: [] }),
   'GET /firewall': () => ({ version: 0, rules: [], protected: [], servers: [] }),
 })
 
-const show = (path: string, route: string, element: React.ReactNode) => renderWithClient(
-  <ApprovalContext.Provider value={vi.fn()}>
-    <MemoryRouter initialEntries={[path]}><Routes><Route path={route} element={element} /></Routes></MemoryRouter>
-  </ApprovalContext.Provider>,
-)
+const show = (path: string, route: string, element: React.ReactNode) =>
+  renderWithClient(
+    <ApprovalContext.Provider value={vi.fn()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={route} element={element} />
+        </Routes>
+      </MemoryRouter>
+    </ApprovalContext.Provider>,
+  )
 
 describe('a hub with no servers', () => {
   it('shows one block on the overview and no counters', async () => {
@@ -55,7 +66,7 @@ describe('a hub with no servers', () => {
     fakeHub(fresh())
     const { container } = show('/connections', '/connections', <Connections />)
     expect(await screen.findByText('No servers yet')).toBeTruthy()
-    expect(container.querySelector('svg.wires')).toBeNull()
+    expect(container.querySelector('svg[data-wires]')).toBeNull()
     expect(screen.queryByRole('table')).toBeNull()
   })
   it('offers no preview, and says rules only observe', async () => {
@@ -68,7 +79,15 @@ describe('a hub with no servers', () => {
 })
 
 it('does not let the only owner be removed or demoted', async () => {
-  fakeHub({ 'GET /session': session(), 'GET /users?limit=200': () => ({ items: [{ id: 'u', name: 'Linh', role: 'owner' }, { id: 'v', name: 'Minh', role: 'viewer' }] }) })
+  fakeHub({
+    'GET /session': session(),
+    'GET /users?limit=200': () => ({
+      items: [
+        { id: 'u', name: 'Linh', role: 'owner' },
+        { id: 'v', name: 'Minh', role: 'viewer' },
+      ],
+    }),
+  })
   show('/settings/users', '/settings/:section?', <Settings />)
   expect(await screen.findByText(/^The only owner/)).toBeTruthy()
   const [linh, minh] = screen.getAllByRole('button', { name: 'Delete' }) as HTMLButtonElement[]

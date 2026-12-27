@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as Xterm, type ITheme } from '@xterm/xterm'
-import '@xterm/xterm/css/xterm.css'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { PageTitle } from '../components/common'
 import { enc } from '../lib/api'
@@ -21,15 +20,19 @@ function themeColours(): ITheme {
   const style = getComputedStyle(document.documentElement)
   const read = (name: string) => style.getPropertyValue(name).trim() || undefined
   const colours = colourReader(document.body)
-  const background = colours.read('var(--bgColor-default)'), foreground = colours.read('var(--fgColor-default)')
+  const background = colours.read('var(--color-bg)'),
+    foreground = colours.read('var(--color-fg)')
   colours.done()
   const theme: Record<string, string | undefined> = {
-    background, foreground, cursor: foreground,
-    cursorAccent: background, selectionBackground: read('--selection-bgColor'),
+    background,
+    foreground,
+    cursor: foreground,
+    cursorAccent: background,
+    selectionBackground: read('--color-selection'),
   }
   for (const c of ANSI) {
     theme[c] = read(`--color-ansi-${c}`)
-    theme[`bright${c[0]!.toUpperCase()}${c.slice(1)}`] = read(`--color-ansi-${c}-bright`)
+    theme[`bright${c[0]!.toUpperCase()}${c.slice(1)}`] = read(`--color-ansi-${c}`)
   }
   return theme
 }
@@ -40,7 +43,10 @@ function watchTheme(changed: () => void): () => void {
   attributes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-mode'] })
   const system = window.matchMedia?.('(prefers-color-scheme: dark)')
   system?.addEventListener('change', changed)
-  return () => { attributes.disconnect(); system?.removeEventListener('change', changed) }
+  return () => {
+    attributes.disconnect()
+    system?.removeEventListener('change', changed)
+  }
 }
 
 export function Terminal() {
@@ -70,7 +76,9 @@ export function Terminal() {
       term.loadAddon(fit)
       term.open(el)
       fit.fit()
-      unwatch = watchTheme(() => { term!.options.theme = themeColours() })
+      unwatch = watchTheme(() => {
+        term!.options.theme = themeColours()
+      })
       const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
       socket = new WebSocket(`${scheme}://${window.location.host}/api/v1/terminal/${enc(id)}`)
       socket.binaryType = 'arraybuffer'
@@ -78,8 +86,14 @@ export function Terminal() {
         if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'resize', cols: term!.cols, rows: term!.rows }))
       }
       slow = setTimeout(() => setState('slow'), SLOW_MS)
-      socket.onopen = () => { resize(); term!.focus() }
-      socket.onclose = () => { clearTimeout(slow); setState('closed') }
+      socket.onopen = () => {
+        resize()
+        term!.focus()
+      }
+      socket.onclose = () => {
+        clearTimeout(slow)
+        setState('closed')
+      }
       socket.onmessage = (e) => {
         if (!(e.data instanceof ArrayBuffer) || e.data.byteLength === 0) return
         clearTimeout(slow)
@@ -87,7 +101,9 @@ export function Terminal() {
         term!.write(new Uint8Array(e.data))
       }
       const encoder = new TextEncoder()
-      term.onData((data) => { if (socket?.readyState === WebSocket.OPEN) socket.send(encoder.encode(data)) })
+      term.onData((data) => {
+        if (socket?.readyState === WebSocket.OPEN) socket.send(encoder.encode(data))
+      })
       term.onResize(resize)
       observer = new ResizeObserver(() => fit.fit())
       observer.observe(el)
@@ -105,11 +121,11 @@ export function Terminal() {
 
   return (
     <>
-      <PageTitle title={`${t('term.title')}: ${name}`}>
-        {serverId ? <Link to={`/servers/${enc(serverId)}`}>{t('term.back')}</Link> : null}
-      </PageTitle>
-      <p className="muted gap" role="status">{t(`term.${state}`, { name, user: visible(user) || '?' })}</p>
-      <div className="terminal" ref={ref} />
+      <PageTitle title={`${t('term.title')}: ${name}`}>{serverId ? <Link to={`/servers/${enc(serverId)}`}>{t('term.back')}</Link> : null}</PageTitle>
+      <p className="mb-4 text-xs text-muted" role="status">
+        {t(`term.${state}`, { name, user: visible(user) || '?' })}
+      </p>
+      <div className="h-terminal min-h-80 overflow-hidden rounded-lg border border-line bg-bg p-3" ref={ref} />
     </>
   )
 }

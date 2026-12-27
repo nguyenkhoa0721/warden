@@ -5,8 +5,19 @@ import { getPage } from '../src/lib/api'
 import { fakeHub } from './util'
 
 describe('formatting', () => {
-  it.each([[0, '0 B'], [1023, '1023 B'], [1536, '1.5 KB'], [200 * 1024 ** 2, '200 MB'], [-1, '–']])('bytes %d', (n, s) => expect(bytes(n)).toBe(s))
-  it.each([[61_000, '1:01'], [999, '0:01'], [0, '0:00'], [-5000, '0:00']])('countdown %d', (n, s) => expect(countdown(n)).toBe(s))
+  it.each([
+    [0, '0 B'],
+    [1023, '1023 B'],
+    [1536, '1.5 KB'],
+    [200 * 1024 ** 2, '200 MB'],
+    [-1, '–'],
+  ])('bytes %d', (n, s) => expect(bytes(n)).toBe(s))
+  it.each([
+    [61_000, '1:01'],
+    [999, '0:01'],
+    [0, '0:00'],
+    [-5000, '0:00'],
+  ])('countdown %d', (n, s) => expect(countdown(n)).toBe(s))
   it('handles missing values', () => {
     expect(percent(undefined)).toBe('–')
     expect(percent(41.6)).toBe('42%')
