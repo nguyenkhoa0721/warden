@@ -634,7 +634,7 @@ Requirements:
 - New users can start straight away thanks to templates: "Coolify web server", "Internal database", "Main Coolify server".
 - Usable on a phone, at least for viewing incidents and approving.
 - English only.
-- Dark by default, with a light theme. The style follows Railway: a dotted canvas, server cards joined by lines, a side menu, one accent colour. Red, amber and green mean state only, and always come with an icon or words.
+- Dark by default, with a light theme. Layout and colours follow Linear: a quiet side menu, the open view as a framed sheet with its title and actions in a thin bar, one-line rows, and the facts about a record in a column beside it. Sand is the one accent colour. The fleet map is a dotted canvas with server cards joined by lines. Red, amber and green mean state only, and always come with an icon or words.
 - Frontend: React + TypeScript + Vite, embedded directly in the hub binary.
 
 Alerts are sent through Telegram, Slack, email and webhooks. They are de-duplicated, with quiet hours (except for critical alerts), and there is a test-send button.

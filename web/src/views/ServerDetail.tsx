@@ -294,7 +294,7 @@ export function ServerDetail() {
     <Loaded query={query}>
       {(server) => (
         <>
-          <PageTitle title={<span className="title-tile"><span className="tile"><ServerIcon size={20} /></span>{visible(server.name)}</span>}>
+          <PageTitle detail title={<span className="title-tile"><span className="tile"><ServerIcon size={20} /></span>{visible(server.name)}</span>}>
             <FirewallChip server={server} />
             <Status value={server.status} />
             {can && server.status === 'online' ? <Button variant="primary" onClick={() => setTerminal(true)}>{t('action.terminal')}</Button> : null}

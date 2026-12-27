@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { AlertIcon, ChevronRightIcon, InfoIcon, IssueOpenedIcon } from '@primer/octicons-react'
 import { Button } from '@primer/react'
 import { Link } from 'react-router'
-import { Loaded, Status, Time } from '../components/common'
+import { Loaded, PageTitle, Status, Time } from '../components/common'
 import { FleetMap } from '../components/FleetMap'
 import { NoServers } from '../components/NoServers'
 import { enc } from '../lib/api'
@@ -58,23 +58,25 @@ function Fleet({ d }: { d: Data }) {
   const critical = d.open_incidents.some((i) => i.severity === 'critical')
   return (
     <>
-      <div className="hero">
-        <div>
-          <h1>{bad ? t(bad === 1 ? 'ov.oneBad' : 'ov.bad', { n: bad }) : warn ? t(warn === 1 ? 'ov.oneWarn' : 'ov.warn', { n: warn }) : d.servers.online ? t('ov.allGood') : t('ov.noneYet')}</h1>
-          <p className="muted">{t('ov.sub', { online: d.servers.online, total: d.servers.total })}</p>
-        </div>
+      <PageTitle title={t('nav.overview')}>
         {can ? <Button as={Link} to="/servers?add=1" variant="primary">{t('srv.add')}</Button> : null}
-      </div>
-      <div className="stats">
-        <Stat to="/servers" label={t('ov.online')} value={<>{d.servers.online}<small>/{d.servers.total}</small></>} tone={d.servers.offline ? 'bad' : undefined} />
-        <Stat to="/incidents" label={t('ov.openIncidents')} value={d.open_incidents.length} tone={critical ? 'bad' : d.open_incidents.length ? 'warn' : undefined} />
-        <Stat to="/approvals" label={t('ov.waiting')} value={d.pending_proposals} tone={d.pending_proposals ? 'warn' : undefined} />
-        <Stat to="/bans" label={t('ov.blocked')} value={d.bans_24h} />
-      </div>
+      </PageTitle>
       <div className="board">
-        <section className="canvas" aria-label={t('ov.map')}>
-          <Loaded query={query}>{(rows) => <FleetMap servers={rows} edges={edges} incidents={d.open_incidents} />}</Loaded>
-        </section>
+        <div className="board-main">
+          <div className="hero">
+            <h2>{bad ? t(bad === 1 ? 'ov.oneBad' : 'ov.bad', { n: bad }) : warn ? t(warn === 1 ? 'ov.oneWarn' : 'ov.warn', { n: warn }) : d.servers.online ? t('ov.allGood') : t('ov.noneYet')}</h2>
+            <p className="muted">{t('ov.sub', { online: d.servers.online, total: d.servers.total })}</p>
+          </div>
+          <div className="stats">
+            <Stat to="/servers" label={t('ov.online')} value={<>{d.servers.online}<small>/{d.servers.total}</small></>} tone={d.servers.offline ? 'bad' : undefined} />
+            <Stat to="/incidents" label={t('ov.openIncidents')} value={d.open_incidents.length} tone={critical ? 'bad' : d.open_incidents.length ? 'warn' : undefined} />
+            <Stat to="/approvals" label={t('ov.waiting')} value={d.pending_proposals} tone={d.pending_proposals ? 'warn' : undefined} />
+            <Stat to="/bans" label={t('ov.blocked')} value={d.bans_24h} />
+          </div>
+          <section className="canvas" aria-label={t('ov.map')}>
+            <Loaded query={query}>{(rows) => <FleetMap servers={rows} edges={edges} incidents={d.open_incidents} />}</Loaded>
+          </section>
+        </div>
         <div className="aside">
           <Panel title={t('ov.attention')} count={d.attention.length}>
             {d.attention.length ? (

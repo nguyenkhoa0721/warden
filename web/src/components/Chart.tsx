@@ -29,7 +29,7 @@ export function Chart({ title, at, values, changes, format }: {
       const colours = colourReader(el)
       const color = (name: string) => colours.read(`var(${name})`)
       const axis = { stroke: color('--fgColor-muted'), grid: { stroke: color('--borderColor-muted'), width: 1 }, ticks: { show: false } }
-      const line = color('--fgColor-accent'), marker = color('--fgColor-attention')
+      const line = color('--fgColor-accent'), marker = color('--fgColor-muted')
       const fill = colours.read('color-mix(in srgb, var(--fgColor-accent) 14%, transparent)')
       colours.done()
       plot = new uPlot({

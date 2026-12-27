@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ShieldIcon } from '@primer/octicons-react'
 import { Button, Heading } from '@primer/react'
 import { useNavigate } from 'react-router'
 import { ErrorBanner } from '../components/common'
+import { Logo } from '../components/Logo'
 import { CopyBlock, Field } from '../components/form'
 import { post } from '../lib/api'
 import { useT } from '../lib/i18n'
@@ -17,7 +17,7 @@ type Begin = { assertion_options?: unknown; creation_options?: unknown }
 const Shell = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="auth">
     <main className="narrow stack">
-      <span className="logo"><ShieldIcon size={16} /></span>
+      <Logo size={112} />
       <Heading as="h1" variant="medium">{title}</Heading>
       {children}
     </main>

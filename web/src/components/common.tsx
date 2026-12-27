@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { CheckCircleIcon, ServerIcon } from '@primer/octicons-react'
 import { CounterLabel, Heading, Label, RelativeTime, Spinner, StateLabel, type LabelColorOptions } from '@primer/react'
 import { Banner } from '@primer/react/experimental'
 import { date, dateTime } from '../lib/format'
 import { lookup, useT } from '../lib/i18n'
 import { visible } from '../lib/untrusted'
+import { useBar } from './bar-context'
 import { Empty, ErrorBanner } from './base'
 
 export { Empty, ErrorBanner }
@@ -28,12 +30,19 @@ export function Loaded<D>({ query, empty, children }: { query: QueryLike<D>; emp
   )
 }
 
-export function PageTitle({ title, children, count }: { title: ReactNode; children?: ReactNode; count?: number }) {
+/**
+ * A page's name and actions, shown in the bar on top. A page about one thing
+ * sets `detail`: its name then stays with the content, where a long one fits.
+ */
+export function PageTitle({ title, children, count, detail }: { title: ReactNode; children?: ReactNode; count?: number; detail?: boolean }) {
+  const bar = useBar()
+  const heading = <Heading as="h1" variant="medium">{title}{count !== undefined ? <> <CounterLabel>{count}</CounterLabel></> : null}</Heading>
+  const named = !detail && bar.title
   return (
-    <div className="page-title">
-      <Heading as="h1" variant="medium">{title}{count !== undefined ? <> <CounterLabel>{count}</CounterLabel></> : null}</Heading>
-      <div className="row">{children}</div>
-    </div>
+    <>
+      {named ? createPortal(heading, named) : <div className="page-title">{heading}</div>}
+      {bar.actions ? createPortal(children, bar.actions) : <div className="row gap">{children}</div>}
+    </>
   )
 }
 export const Section = ({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) => (
@@ -96,8 +105,8 @@ export function Status({ value, prefix = 'status' }: { value: string; prefix?: '
 }
 export function IncidentState({ status }: { status: string }) {
   const t = useT()
-  if (status === 'closed') return <StateLabel status="issueClosed">{lookup(t, 'status', status)}</StateLabel>
-  return <StateLabel status="issueOpened">{lookup(t, 'status', status)}</StateLabel>
+  if (status === 'closed') return <StateLabel size="small" status="issueClosed">{lookup(t, 'status', status)}</StateLabel>
+  return <StateLabel size="small" status="issueOpened">{lookup(t, 'status', status)}</StateLabel>
 }
 export const Ok = ({ ok, yes, no }: { ok: boolean; yes: string; no: string }) =>
   ok ? <span className="ok"><CheckCircleIcon size={12} /> {yes}</span> : <Label variant="danger">{no}</Label>

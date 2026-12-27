@@ -15,13 +15,13 @@ export function IncidentRows({ incidents }: { incidents: Incident[] }) {
   return (
     <ul className="box rows">
       {incidents.map((i) => (
-        <li key={i.id} className={`flag tone-${i.status === 'closed' ? 'idle' : i.severity === 'critical' ? 'bad' : i.severity === 'high' ? 'warn' : 'idle'}`}>
-          <div className="row">
+        <li key={i.id} className={`line flag tone-${i.status === 'closed' ? 'idle' : i.severity === 'critical' ? 'bad' : i.severity === 'high' ? 'warn' : 'idle'}`}>
             {i.status === 'closed' ? <IssueClosedIcon aria-label={lookup(t, 'status', i.status)} className="muted" /> : <IssueOpenedIcon aria-label={lookup(t, 'status', i.status)} />}
-            <Link to={`/incidents/${encodeURIComponent(i.id)}`}><strong title={visible(i.title)}>{shortenPaths(visible(i.title))}</strong></Link>
+            <Link className="line-title" to={`/incidents/${encodeURIComponent(i.id)}`}><strong title={visible(i.title)}>{shortenPaths(visible(i.title))}</strong></Link>
             <Status value={i.severity} prefix="sev" />
-          </div>
-          <div className="muted">{visible(i.server_name)} · {t('inc.opened')} <Time at={i.opened_at} /> · {t('inc.score', { n: i.score })}</div>
+            <span className="muted">{visible(i.server_name)}</span>
+            <span className="muted">{t('inc.score', { n: i.score })}</span>
+            <span className="muted" title={t('inc.opened')}><Time at={i.opened_at} /></span>
         </li>
       ))}
     </ul>
@@ -41,7 +41,7 @@ export function Incidents() {
   return (
     <>
       <PageTitle title={t('nav.incidents')} />
-      <div className="row top-align gap">
+      <div className="row toolbar">
         <SegmentedControl aria-label={t('common.status')} onChange={(i) => set('status', i === 1 ? 'closed' : '')}>
           <SegmentedControl.Button selected={status === 'open'}>{t('status.open')}</SegmentedControl.Button>
           <SegmentedControl.Button selected={status === 'closed'}>{t('status.closed')}</SegmentedControl.Button>

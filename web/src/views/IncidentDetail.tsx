@@ -39,8 +39,8 @@ export function IncidentDetail() {
   return (
     <Loaded query={query}>
       {(inc) => (
-        <>
-          <PageTitle title={visible(inc.title)}>
+        <article className="with-props">
+          <PageTitle detail title={visible(inc.title)}>
             {can ? (
               <>
                 {inc.status === 'closed' ? <Button onClick={() => setStep('reopen')}>{label.reopen}</Button> : (
@@ -56,12 +56,13 @@ export function IncidentDetail() {
               </>
             ) : null}
           </PageTitle>
-          <div className="row gap">
-            <IncidentState status={inc.status} />
-            <Status value={inc.severity} prefix="sev" />
-            <Link to={`/servers/${enc(inc.server_id)}`}>{visible(inc.server_name)}</Link>
-            <span className="muted">{t('inc.opened')} <Time at={inc.opened_at} /> · {t('inc.score', { n: inc.score })}</span>
-          </div>
+          <dl className="props">
+            <div><dt>{t('common.status')}</dt><dd><IncidentState status={inc.status} /></dd></div>
+            <div><dt>{t('inc.severity')}</dt><dd><Status value={inc.severity} prefix="sev" /></dd></div>
+            <div><dt>{t('common.server')}</dt><dd><Link to={`/servers/${enc(inc.server_id)}`}>{visible(inc.server_name)}</Link></dd></div>
+            <div><dt>{t('inc.opened')}</dt><dd><Time at={inc.opened_at} /></dd></div>
+            <div><dt>{t('inc.scoreLabel')}</dt><dd>{inc.score}</dd></div>
+          </dl>
           <ErrorBanner error={mine.error} />
 
           {inc.suggested_actions?.length && can ? (
@@ -103,7 +104,7 @@ export function IncidentDetail() {
               <Field label={t('common.note')} value={note} onChange={setNote} multiline />
             </FormDialog>
           ) : null}
-        </>
+        </article>
       )}
     </Loaded>
   )

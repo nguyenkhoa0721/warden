@@ -14,10 +14,12 @@ export function ChangeRows({ changes }: { changes: Change[] }) {
     <ul className="box rows">
       {changes.map((c) => (
         <li key={c.id}>
-          <div><strong>{visible(c.title)}</strong></div>
-          <div className="muted">
-            <Time at={c.at} /> · {c.server_id ? <Link to={`/servers/${enc(c.server_id)}`}>{visible(c.server_name)}</Link> : visible(c.server_name)} · {visible(c.kind)}
-            {c.actor ? <> · {visible(c.actor)}</> : null}
+          <div className="line">
+            <strong className="line-title">{visible(c.title)}</strong>
+            <span className="muted">{visible(c.kind)}</span>
+            {c.actor ? <span className="muted">{visible(c.actor)}</span> : null}
+            <span className="muted">{c.server_id ? <Link to={`/servers/${enc(c.server_id)}`}>{visible(c.server_name)}</Link> : visible(c.server_name)}</span>
+            <span className="muted"><Time at={c.at} /></span>
           </div>
           <Untrusted data={c.untrusted} />
         </li>
@@ -44,7 +46,7 @@ export function Changes() {
       <PageTitle title={t('nav.changes')}>
         {can ? <Button variant="primary" onClick={() => setAdding(true)}>{t('chg.addNote')}</Button> : null}
       </PageTitle>
-      <div className="row gap">
+      <div className="row toolbar">
         <Choice hideLabel label={t('common.server')} value={server} onChange={(v) => setParams(v ? { server_id: v } : {})}
           options={[['', `${t('common.server')}: ${t('common.all')}`], ...names]} />
       </div>

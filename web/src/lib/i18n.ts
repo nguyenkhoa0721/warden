@@ -536,6 +536,7 @@ const messages = {
   'inc.severity': 'Severity',
   'inc.opened': 'Opened',
   'inc.score': 'Score {n}',
+  'inc.scoreLabel': 'Score',
   'inc.timeline': 'Timeline',
   'inc.before': 'What happened before?',
   'inc.beforeHelp': 'Changes in the 60 minutes before, most relevant first.',

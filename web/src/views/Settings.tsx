@@ -255,13 +255,12 @@ export function Settings() {
   const title = SECTIONS.find(([id]) => id === section)![1]
   return (
     <>
-      <PageTitle title={t('nav.settings')} />
+      <PageTitle title={t(title)} />
       <div className="settings">
         <NavList aria-label={t('set.sections')}>
           {visibleSections.map(([id, key]) => <NavList.Item key={id} as={Link} to={`/settings/${id}`} aria-current={id === section ? 'page' : undefined}>{t(key)}</NavList.Item>)}
         </NavList>
         <section className="panel" aria-label={t(title)}>
-          <h2 className="panel-title">{t(title)}</h2>
           {section === 'users' ? <Users /> : section === 'passkeys' ? <Passkeys /> : section === 'groups' ? <Groups /> : section === 'appearance' ? <Appearance /> : section === 'backup' ? <Backup /> : section === 'detect' ? <Detection /> : <Stored key={section} section={section} />}
         </section>
       </div>
