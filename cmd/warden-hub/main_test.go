@@ -58,6 +58,25 @@ func TestFileAndEnvironment(t *testing.T) {
 	}
 }
 
+func TestAgentsEnrollWhereTheyConnect(t *testing.T) {
+	dir := credentials(t, 0o400, make([]byte, 32))
+	for name, tc := range map[string]struct{ agentURL, want string }{
+		"unset":        {"", ""},
+		"another name": {"https://agents.example.com:8443", "agents.example.com:8444"},
+		"an address":   {"https://203.0.113.7:8443", "203.0.113.7:8444"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, err := load("", environment(dir, "WARDEN_AGENT_URL="+tc.agentURL))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.app.EnrollAddr != tc.want {
+				t.Fatalf("enroll at %q, want %q", c.app.EnrollAddr, tc.want)
+			}
+		})
+	}
+}
+
 func TestRefusedConfiguration(t *testing.T) {
 	good := credentials(t, 0o400, make([]byte, 32))
 	for name, env := range map[string][]string{

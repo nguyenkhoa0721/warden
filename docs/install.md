@@ -77,6 +77,7 @@ The hub reads the certificate at start: after each renewal copy both files again
 - The master keys are created on the first start, in the volumes `hub-key` and `signer-key`. Keep offline copies: without them the state cannot be decrypted. Never delete the volumes of a hub in use.
 - **The agent release is built in.** The `signer` container signs it at every start with a key it made on the first start, in the volume `signer-key`; section 1 is not needed. The signer has no network and the hub cannot read the key, but root on that server can, and could then sign an update every agent accepts. To rule that out, use the script with an offline key.
 - To offer agents an update, raise the number in `VERSION`, deploy, and start the update on the server's page.
+- **Behind Cloudflare, including Cloudflare Tunnel:** the UI works, agents do not, because they need their own TLS connection on ports 8443 and 8444. Give them a second name that is **DNS only** (grey cloud) with an A record to the server, and set `WARDEN_AGENT_URL=https://agents.example.com:8443`. An IP address works too, but then every agent has to be enrolled again if it changes.
 - Ports are published **on IPv4 only**. Over IPv6, Docker's userland proxy replaces the source address with the gateway (measured on Linux). Do not add an AAAA record for the hub.
 - **No** replication or standby hub yet (the image does not include Litestream).
 

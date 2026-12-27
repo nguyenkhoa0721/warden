@@ -35,6 +35,7 @@ services:
       WARDEN_PUBLIC_URL: ${WARDEN_PUBLIC_URL:?}
       WARDEN_RP_ID: ${WARDEN_RP_ID:?}
       WARDEN_ADMIN_CIDRS: ${WARDEN_ADMIN_CIDRS:-}
+      WARDEN_AGENT_URL: ${WARDEN_AGENT_URL:-}
       WARDEN_HTTP_LISTEN: ":8480"
       # Set both to serve HTTPS here. Left empty, a proxy such as Coolify's does it.
       WARDEN_TLS_CERT: ${WARDEN_TLS_CERT:-}

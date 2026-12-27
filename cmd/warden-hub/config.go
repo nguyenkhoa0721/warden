@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -244,10 +245,11 @@ func load(path string, environ []string) (*config, error) {
 			return nil, fmt.Errorf("%s must be an absolute path", key)
 		}
 	}
-	// Agents enroll on the port this hub listens on.
+	// Agents enroll on the port this hub listens on, at the name they will dial
+	// afterwards: a web proxy may hold the public name.
 	if a.EnrollAddr == "" {
-		if _, port, err := net.SplitHostPort(c.enrollListen); err == nil && port != "8444" {
-			if u, err := url.Parse(a.PublicURL); err == nil {
+		if _, port, err := net.SplitHostPort(c.enrollListen); err == nil && (port != "8444" || a.AgentURL != "") {
+			if u, err := url.Parse(cmp.Or(a.AgentURL, a.PublicURL)); err == nil {
 				a.EnrollAddr = net.JoinHostPort(u.Hostname(), port)
 			}
 		}
