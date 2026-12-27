@@ -1,5 +1,0 @@
-# Caddy for the Compose setup. Add "tls internal" or "tls CERT KEY" for your own.
-{$WARDEN_DOMAIN} {
-	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy 172.29.250.2:8480
-}

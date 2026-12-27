@@ -33,6 +33,7 @@ coverage/
 master-key
 *-master-key
 /deploy/compose/keys/
+/deploy/compose/tls/
 
 # Local tools and editors
 .claude/settings.local.json

@@ -1,6 +1,8 @@
 # The build context is a verified release directory.
 FROM debian:12-slim
 ARG TARGETARCH
+# The slim image trusts no CA, and alerts and webhooks go out over HTTPS.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 990 warden-sock && groupadd --gid 989 warden \
  && useradd --uid 991 --gid 990 --no-create-home warden-signer \
  && useradd --uid 990 --gid 989 --no-create-home warden \

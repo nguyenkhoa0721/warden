@@ -30,28 +30,24 @@ services:
       CREDENTIALS_DIRECTORY: /run/keys
       WARDEN_PUBLIC_URL: https://${WARDEN_DOMAIN:?}
       WARDEN_RP_ID: ${WARDEN_RP_ID:?}
-      # Plain HTTP on the private network only: Caddy and the hub are alone on it.
-      WARDEN_HTTP_LISTEN: 172.29.250.2:8480
-      # Exactly Caddy, so that login limits are per browser.
-      WARDEN_TRUSTED_PROXY: 172.29.250.3
+      # The hub serves HTTPS itself. The port inside is high, so it needs no capability.
+      WARDEN_HTTP_LISTEN: ":8480"
+      WARDEN_TLS_CERT: /run/tls/cert.pem
+      WARDEN_TLS_KEY: /run/tls/key.pem
       WARDEN_AGENT_LISTEN: ":8443"
       WARDEN_ENROLL_LISTEN: ":8444"
-      # The agents' ports are published directly, not through a proxy.
       WARDEN_AGENTS_BEHIND_PROXY: "false"
       WARDEN_ADMIN_CIDRS: ${WARDEN_ADMIN_CIDRS:-}
       WARDEN_STATE_DIR: /var/lib/warden-hub
       WARDEN_SIGNER_SOCKET: /run/warden-signer/signer.sock
     # IPv4 only. Over IPv6 Docker's userland proxy would reach the IPv4 network
-    # with the gateway's address in place of the agent's.
-    ports: ["0.0.0.0:8443:8443", "0.0.0.0:8444:8444"]
-    networks:
-      front:
-        ipv4_address: 172.29.250.2
-      agents:
+    # with the gateway's address in place of the caller's.
+    ports: ["0.0.0.0:443:8480", "0.0.0.0:8443:8443", "0.0.0.0:8444:8444"]
     volumes:
       - hub-state:/var/lib/warden-hub
       - signer-socket:/run/warden-signer
       - ./keys/hub-master-key:/run/keys/master-key:ro
+      - ./tls:/run/tls:ro
       - ${RELEASE_DIR:?}:/usr/local/share/warden/release:ro
     read_only: true
     tmpfs: [/tmp]
@@ -59,33 +55,7 @@ services:
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
 
-  caddy:
-    image: caddy:2
-    depends_on: [hub]
-    ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]
-    networks:
-      front:
-        ipv4_address: 172.29.250.3
-      web:
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-    environment:
-      WARDEN_DOMAIN: ${WARDEN_DOMAIN:?}
-    restart: unless-stopped
-
-networks:
-  # Between Caddy and the hub, with nobody else and no way out.
-  front:
-    internal: true
-    ipam:
-      config:
-        - subnet: 172.29.250.0/29
-  agents:
-  web:
-
 volumes:
   signer-state:
   signer-socket:
   hub-state:
-  caddy-data:

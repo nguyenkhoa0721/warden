@@ -47,9 +47,12 @@ The keys live in a file that only root can read; systemd loads them with `LoadCr
 
 ### Use Docker Compose instead of the script
 
-In `deploy/compose`, with a release that has been `verify`-ed:
+Two containers: the hub and the signer. The hub serves HTTPS itself, so you bring the certificate, for example from `certbot certonly --standalone -d a.warden.example.com` (needs port 80 for a moment). In `deploy/compose`, with a release that has been `verify`-ed:
 
 ```sh
+mkdir -p tls
+sudo install -o 990 -m 0400 /etc/letsencrypt/live/a.warden.example.com/fullchain.pem tls/cert.pem
+sudo install -o 990 -m 0400 /etc/letsencrypt/live/a.warden.example.com/privkey.pem tls/key.pem
 mkdir -p keys && head -c 32 /dev/urandom > keys/hub-master-key && head -c 32 /dev/urandom > keys/signer-master-key
 sudo chown 990 keys/hub-master-key && sudo chown 991 keys/signer-master-key && sudo chmod 400 keys/*
 export RELEASE_DIR=/path/to/release COMPOSE_SOURCE=$PWD WARDEN_DOMAIN=a.warden.example.com WARDEN_RP_ID=warden.example.com
@@ -60,11 +63,12 @@ docker compose up -d
 
 In this setup:
 
-- Caddy and the hub sit on a private internal network; the hub trusts only Caddy's address.
+- **You renew the certificate.** The hub reads it at start, so after each renewal copy both files again and run `docker compose restart hub`. A certbot `--deploy-hook` can do this. If the certificate expires, nobody can sign in.
+- Nothing listens on port 80, so open the hub with `https://`.
 - Ports are published **on IPv4 only**. Over IPv6, Docker's userland proxy replaces the source address with the gateway (measured on Linux). Do not add an AAAA record for the hub. Rootless Docker or Docker Desktop always replace the source address; in that case set `WARDEN_AGENTS_BEHIND_PROXY: "true"`.
 - **No** replication or standby hub yet (the image does not include Litestream).
 
-This setup **has not been run**; only the file syntax has been checked.
+Tested on arm64 with a self-signed certificate: both containers start, the UI and API answer over HTTPS, and the state survives a restart. Not tested: a public certificate, agents enrolling with this hub, amd64.
 
 ## 3. First sign-in
 
