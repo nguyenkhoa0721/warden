@@ -8,7 +8,7 @@
 | The hub's CA and keys | `/var/lib/warden-hub` | Every server must be enrolled again |
 | Signer state | `/var/lib/warden-signer` | Every server must be enrolled again |
 | The two `master-key` files | `/etc/warden-hub`, `/etc/warden-signer`; an offline copy | The two items above cannot be decrypted |
-| `release.key` | Offline | Agents do not receive new updates |
+| `release.key` | Offline; with Docker, in the volume `signer-key` | Agents do not receive new updates |
 
 Litestream only replicates `core.db`. After installation, and after every passkey is added or removed:
 

@@ -17,6 +17,7 @@ services:
       - signer-state:/var/lib/warden-signer
       - signer-key:/var/lib/warden-signer-key
       - signer-socket:/run/warden-signer
+      - agent-release:/usr/local/share/warden/release
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -52,7 +53,7 @@ services:
       - hub-state:/var/lib/warden-hub
       - hub-key:/var/lib/warden-hub-key
       - signer-socket:/run/warden-signer
-      - release:/usr/local/share/warden/release
+      - agent-release:/usr/local/share/warden/release:ro
       - ./tls:/run/tls:ro
     read_only: true
     tmpfs: [/tmp]
@@ -66,4 +67,4 @@ volumes:
   signer-socket:
   hub-state:
   hub-key:
-  release:
+  agent-release:

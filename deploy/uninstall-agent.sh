@@ -42,8 +42,14 @@ main() {
 		[ -d /run/sshd ] || install -d -m 0755 /run/sshd
 		if ! /usr/sbin/sshd -t; then
 			warn "sshd -t fails for another reason; sshd was not reloaded"
-		elif systemctl is-active --quiet ssh; then
-			systemctl reload ssh || warn "could not reload sshd"
+		else
+			# Debian calls the service ssh, others sshd.
+			for u in ssh sshd; do
+				if systemctl is-active --quiet $u.service; then
+					systemctl reload $u || warn "could not reload sshd"
+					break
+				fi
+			done
 		fi
 		say "sshd fragment removed"
 	fi
@@ -54,12 +60,26 @@ main() {
 	fi
 	rm -f /etc/crowdsec/acquis.d/warden-*.yaml /etc/crowdsec/appsec-configs/warden-*.yaml
 	if [ $remove_crowdsec = 1 ]; then
-		DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -y -q purge crowdsec
+		if command -v apt-get >/dev/null; then
+			DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -y -q purge crowdsec
+		elif command -v dnf >/dev/null; then
+			dnf -q -y remove crowdsec
+		elif command -v yum >/dev/null; then
+			yum -q -y remove crowdsec
+		elif command -v zypper >/dev/null; then
+			zypper -q -n remove crowdsec
+		else
+			warn "remove the CrowdSec package yourself; its files stay"
+			remove_crowdsec=0
+		fi
+	fi
+	if [ $remove_crowdsec = 1 ]; then
 		rm -rf /etc/crowdsec /var/lib/crowdsec
 		rm -f /var/log/crowdsec.log /var/log/crowdsec_api.log
 		# Forget the package's answers, such as the one about sharing.
 		echo PURGE | debconf-communicate crowdsec >/dev/null 2>&1 || true
 		rm -f /etc/apt/sources.list.d/warden-crowdsec.list /etc/apt/keyrings/warden-crowdsec.asc /etc/apt/preferences.d/warden-crowdsec
+		rm -f /etc/yum.repos.d/warden-crowdsec.repo /etc/zypp/repos.d/warden-crowdsec.repo
 		say "CrowdSec removed"
 	elif command -v cscli >/dev/null; then
 		systemctl restart crowdsec 2>/dev/null || true

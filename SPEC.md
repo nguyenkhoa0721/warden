@@ -649,7 +649,7 @@ The hub controls every server, so it is the most valuable target.
 | Web UI taken over | The signer is a separate process, and checks the passkey itself for dangerous commands |
 | Whole hub taken over as root | Agents still refuse commands outside the list, and rules lock themselves. **Remaining risk:** the attacker gets the signer key and the SSH CA, and so can get into every server. The standby hub also holds keys, so it must be protected as well as the primary hub. Both must be dedicated machines with as few open ports as possible |
 | One agent taken over | The certificate only has rights over that server; it cannot read data from other servers |
-| Malicious update installed | Binaries are signed, the agent checks the signature, updates go out in batches, the signing key is kept outside the hub |
+| Malicious update installed | Binaries are signed, the agent checks the signature, updates go out in batches, the signing key is kept offline, or with the signer when the hub runs in Docker |
 | Attacker erases traces | The audit log is a hash chain, replicated continuously to S3, with delete protection if the provider supports it |
 | AI tricked by log content | Permission limits in section 9 |
 
@@ -940,7 +940,7 @@ The spec currently assumes the middle column.
 | Question | Assumed | What changes if it is different |
 |---|---|---|
 | How many servers? | Under 50 | Over 200 requires changing SQLite and where metrics are stored |
-| Which OS? | Ubuntu 22.04/24.04, Debian 12 | RHEL needs extra SELinux and firewalld testing |
+| Which OS? | Servers: any Linux with systemd, OpenSSL 3 and nftables. Hub script: Ubuntu 22.04/24.04, Debian 12 | RHEL needs extra SELinux and firewalld testing |
 | Do the servers have public IPs? | Yes | A few servers behind NAT use a relay (section 6.5); if most are behind NAT, consider NetBird |
 | Is Cloudflare in use yet? | Partly | Decides where IP blocking happens |
 | Who uses it? | A small team | Many customers would need the permissions redesigned |

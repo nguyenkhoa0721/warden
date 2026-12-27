@@ -2,7 +2,7 @@
 
 ## 1. Create the release
 
-Do this once, on a machine that **is not the hub**:
+Only for the script; with Docker, go to [the Docker section](#use-docker-instead-of-the-script). Do this once, on a machine that **is not the hub**:
 
 ```sh
 go run ./deploy/release keygen ~/warden-key     # keep release.key offline; if it is lost, updates cannot be signed
@@ -75,10 +75,8 @@ The hub reads the certificate at start: after each renewal copy both files again
 
 - The setup code is valid for 24 hours. Until there is an owner, every restart of `signer` prints a new one.
 - The master keys are created on the first start, in the volumes `hub-key` and `signer-key`. Keep offline copies: without them the state cannot be decrypted. Never delete the volumes of a hub in use.
-- **Agents need a signed release.** The image does not contain one, because the signing key must stay offline. Make it as in step 1, then copy it once per version, on the server that runs the hub:
-  ```sh
-  docker cp dist/release/. HUB_CONTAINER:/usr/local/share/warden/release/
-  ```
+- **The agent release is built in.** The `signer` container signs it at every start with a key it made on the first start, in the volume `signer-key`; section 1 is not needed. The signer has no network and the hub cannot read the key, but root on that server can, and could then sign an update every agent accepts. To rule that out, use the script with an offline key.
+- To offer agents an update, raise the number in `VERSION`, deploy, and start the update on the server's page.
 - Ports are published **on IPv4 only**. Over IPv6, Docker's userland proxy replaces the source address with the gateway (measured on Linux). Do not add an AAAA record for the hub.
 - **No** replication or standby hub yet (the image does not include Litestream).
 
@@ -96,6 +94,8 @@ In the UI, click **Add server**, then run the command it shows on that server:
 curl -fsSL https://a.warden.example.com/install.sh | sudo sh -s -- --token ... --ca-fingerprint ...
 ```
 
+The server can run any Linux with systemd, on x86-64 or ARM64, with OpenSSL 3 and nftables in the kernel. That covers Ubuntu 22.04+, Debian 12+, Fedora, RHEL/Rocky/Alma 9+, openSUSE and Arch. Alpine (no systemd) and RHEL 8 or Debian 11 (OpenSSL 1.1) do not work.
+
 The script checks the release signature, installs the agent and `warden-fw`, enrolls the server, adds the file `sshd_config.d/60-warden.conf`, and installs CrowdSec. It can be run again. The server starts in **observe** mode.
 
 Things to know:
@@ -104,7 +104,8 @@ Things to know:
 - **`curl ... | sudo sh` trusts the hub at that moment.** The script runs as root and is whatever the hub returns; its signature check runs inside the script, so this does not protect against a hub that has been taken over. For important machines, use the method below.
 - **The CrowdSec apt key** is not checked against a fingerprint, because CrowdSec's official documentation does not publish one. Trust rests only on HTTPS to `packagecloud.io`.
 - If sshd already has `TrustedUserCAKeys` or `AuthorizedPrincipalsFile`, the script **skips the web terminal** and says so. `authorized_keys` is never changed. The file Warden adds sets `LogLevel VERBOSE`.
-- If ufw or firewalld is on, the script only warns: a port must be allowed by both.
+- If ufw or firewalld is on, the script only warns: a port must be allowed by both. Fedora and RHEL turn firewalld on by default.
+- **CrowdSec** comes from its own apt or rpm repository. Where there is no package, as on Arch, the script goes on without it: the firewall and the watching work, but attackers are not blocked by themselves. With `--no-crowdsec-sharing` it is installed only on Debian and Ubuntu.
 - If port 8080 is already used by an app, CrowdSec moves to 8180 or higher and listens on loopback only.
 
 ### Install without trusting the hub

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs the Warden agent on Ubuntu 22.04/24.04 or Debian 12. Asks nothing and
-# can be run again.
+# Installs the Warden agent on a Linux with systemd, x86-64 or ARM64. Asks
+# nothing and can be run again.
 #
 #   curl -fsSL https://hub/install.sh | sudo sh -s -- --token T --ca-fingerprint F
 #
@@ -44,19 +44,53 @@ fetch() { # url destination
 
 check_system() {
 	[ "$(id -u)" = 0 ] || die "run as root (use sudo)"
-	[ -r /etc/os-release ] || die "cannot tell which system this is"
-	# shellcheck disable=SC1091
-	os=$(. /etc/os-release && printf '%s %s' "${ID:-}" "${VERSION_ID:-}")
-	case $os in
-	"ubuntu 22.04" | "ubuntu 24.04" | "debian 12") ;;
-	*) die "unsupported system: $os (Ubuntu 22.04, 24.04 and Debian 12 are supported)" ;;
-	esac
+	[ "$(uname -s)" = Linux ] || die "this is not Linux"
 	case $(uname -m) in
 	x86_64) ARCH=amd64 ;;
 	aarch64 | arm64) ARCH=arm64 ;;
 	*) die "unsupported processor: $(uname -m)" ;;
 	esac
 	[ -d /run/systemd/system ] || die "systemd is required"
+	PKG=none
+	for p in apt-get dnf yum zypper pacman; do
+		if command -v $p >/dev/null; then
+			PKG=$p
+			break
+		fi
+	done
+}
+
+have_tools() {
+	for c in curl openssl nft ss flock; do
+		command -v $c >/dev/null || return 1
+	done
+}
+
+install_tools() {
+	case $PKG in
+	apt-get)
+		apt_get update
+		apt_get install ca-certificates curl openssl nftables iproute2
+		;;
+	dnf | yum)
+		$PKG -q -y install ca-certificates openssl nftables iproute util-linux </dev/null
+		# Minimal systems have curl-minimal, which conflicts with curl.
+		command -v curl >/dev/null || $PKG -q -y install curl </dev/null
+		;;
+	zypper) zypper -q -n install ca-certificates curl openssl nftables iproute2 util-linux </dev/null ;;
+	pacman) pacman -S --needed --noconfirm ca-certificates curl openssl nftables iproute2 util-linux </dev/null ;;
+	esac
+	have_tools || die "curl, openssl, nft, ss and flock are needed; install them and run this again"
+}
+
+# ssh_unit prints the running OpenSSH service: ssh on Debian, sshd elsewhere.
+ssh_unit() {
+	for u in ssh sshd; do
+		if systemctl is-active --quiet $u.service; then
+			echo $u
+			return 0
+		fi
+	done
 }
 
 # highest_version prints the newest of a recorded version and what a program
@@ -79,6 +113,11 @@ download() { # name
 }
 
 fetch_release() {
+	# An older one cannot check this signature, which would look like a forgery.
+	case $(openssl version) in
+	"OpenSSL "[3-9]*) ;;
+	*) die "OpenSSL 3 or newer is required, this system has $(openssl version)" ;;
+	esac
 	fetch "$RELEASE_URL/MANIFEST" "$WORK/MANIFEST"
 	fetch "$RELEASE_URL/MANIFEST.sig" "$WORK/MANIFEST.sig"
 	printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$RELEASE_PUBKEY" >"$WORK/release.pub"
@@ -185,7 +224,7 @@ FRAGMENT
 		esac
 	done
 	# sshd -T does not show what Match blocks set.
-	if grep -rqiE '^[[:space:]]*(TrustedUserCAKeys|AuthorizedPrincipalsFile)([[:space:]=]|$)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d; then
+	if grep -rqsiE '^[[:space:]]*(TrustedUserCAKeys|AuthorizedPrincipalsFile)([[:space:]=]|$)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d; then
 		skip_terminal "the sshd configuration already mentions TrustedUserCAKeys or AuthorizedPrincipalsFile"
 		return 0
 	fi
@@ -202,11 +241,12 @@ FRAGMENT
 		return 0
 	fi
 	# Reload, never restart. An inactive service reads the file when it starts.
-	if systemctl is-active --quiet ssh; then
-		if ! systemctl reload ssh </dev/null; then
+	unit=$(ssh_unit)
+	if [ -n "$unit" ]; then
+		if ! systemctl reload "$unit" </dev/null; then
 			rm -f /etc/ssh/sshd_config.d/60-warden.conf
 			remove_ssh_dirs
-			systemctl reload ssh </dev/null || true
+			systemctl reload "$unit" </dev/null || true
 			skip_terminal "sshd could not reload; the fragment was removed"
 			return 0
 		fi
@@ -218,22 +258,63 @@ FRAGMENT
 
 port_busy() { [ -n "$(ss -H -ltn "sport = :$1" </dev/null)" ]; }
 
-installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q '^install ok installed$'; }
-
 crowdsec_port() {
 	sed -n 's/^url:[[:space:]]*http:\/\/127\.0\.0\.1:\([0-9][0-9]*\).*/\1/p' /etc/crowdsec/local_api_credentials.yaml 2>/dev/null | head -n 1
 }
 
+install_crowdsec_apt() {
+	install -d -m 0755 /etc/apt/keyrings
+	fetch https://packagecloud.io/crowdsec/crowdsec/gpgkey "$WORK/crowdsec.asc"
+	install -m 0644 "$WORK/crowdsec.asc" /etc/apt/keyrings/warden-crowdsec.asc
+	echo 'deb [signed-by=/etc/apt/keyrings/warden-crowdsec.asc] https://packagecloud.io/crowdsec/crowdsec/any any main' >/etc/apt/sources.list.d/warden-crowdsec.list
+	# The distribution ships a much older CrowdSec under the same name.
+	printf 'Package: crowdsec\nPin: release o=packagecloud.io/crowdsec/crowdsec\nPin-Priority: 1001\n' >/etc/apt/preferences.d/warden-crowdsec
+	if [ "$SHARING" = 0 ]; then
+		# The answer the package would otherwise take as yes.
+		echo 'crowdsec crowdsec/capi boolean false' | debconf-set-selections
+	fi
+	apt_get update
+	apt_get install crowdsec
+}
+
+install_crowdsec_rpm() {
+	repo=/etc/yum.repos.d/warden-crowdsec.repo
+	[ "$PKG" != zypper ] || repo=/etc/zypp/repos.d/warden-crowdsec.repo
+	cat >$repo <<'REPO'
+[warden-crowdsec]
+name=CrowdSec
+baseurl=https://packagecloud.io/crowdsec/crowdsec/rpm_any/rpm_any/$basearch
+enabled=1
+repo_gpgcheck=1
+gpgcheck=1
+gpgkey=https://packagecloud.io/crowdsec/crowdsec/gpgkey
+ https://packagecloud.io/crowdsec/crowdsec/gpgkey/crowdsec-crowdsec-C822EDD6B39954A1.pub.gpg
+ https://packagecloud.io/crowdsec/crowdsec/gpgkey/crowdsec-crowdsec-FED78314A2468CCF.pub.gpg
+REPO
+	if [ "$PKG" = zypper ]; then
+		zypper -q -n --gpg-auto-import-keys refresh warden-crowdsec </dev/null
+		zypper -q -n install crowdsec </dev/null
+	else
+		$PKG -q -y install crowdsec </dev/null
+	fi
+}
+
 setup_crowdsec() {
-	if installed crowdsec; then
+	if command -v cscli >/dev/null; then
 		say "CrowdSec is already installed; its settings are kept"
 	else
-		install -d -m 0755 /etc/apt/keyrings /etc/crowdsec
-		fetch https://packagecloud.io/crowdsec/crowdsec/gpgkey "$WORK/crowdsec.asc"
-		install -m 0644 "$WORK/crowdsec.asc" /etc/apt/keyrings/warden-crowdsec.asc
-		echo 'deb [signed-by=/etc/apt/keyrings/warden-crowdsec.asc] https://packagecloud.io/crowdsec/crowdsec/any any main' >/etc/apt/sources.list.d/warden-crowdsec.list
-		# The distribution ships a much older CrowdSec under the same name.
-		printf 'Package: crowdsec\nPin: release o=packagecloud.io/crowdsec/crowdsec\nPin-Priority: 1001\n' >/etc/apt/preferences.d/warden-crowdsec
+		case $PKG in
+		apt-get) ;;
+		dnf | yum | zypper)
+			# Only the Debian package can be told beforehand not to register.
+			[ "$SHARING" = 1 ] || { warn "CrowdSec was NOT installed: its package for this system cannot be kept from sharing. Install it yourself and run this again."; return 0; }
+			;;
+		*)
+			warn "CrowdSec was NOT installed: it has no package for this system. The firewall and the watching work; attacks are not blocked by themselves. Install CrowdSec yourself and run this again."
+			return 0
+			;;
+		esac
+		install -d -m 0755 /etc/crowdsec
 		port=8080
 		if port_busy 8080; then
 			port=8180
@@ -243,12 +324,10 @@ setup_crowdsec() {
 		if [ ! -e /etc/crowdsec/config.yaml.local ]; then
 			printf 'api:\n  server:\n    listen_uri: 127.0.0.1:%s\n' "$port" >/etc/crowdsec/config.yaml.local
 		fi
-		if [ "$SHARING" = 0 ]; then
-			# The answer the package would otherwise take as yes.
-			echo 'crowdsec crowdsec/capi boolean false' | debconf-set-selections
-		fi
-		apt_get update
-		apt_get install crowdsec
+		case $PKG in
+		apt-get) install_crowdsec_apt ;;
+		*) install_crowdsec_rpm ;;
+		esac
 		if [ "$port" != 8080 ]; then
 			sed -i "s|^url:.*|url: http://127.0.0.1:$port|" /etc/crowdsec/local_api_credentials.yaml
 		fi
@@ -272,9 +351,11 @@ setup_crowdsec() {
 	install -d -m 0755 /etc/crowdsec/acquis.d /etc/crowdsec/appsec-configs
 	# Without a log file (no rsyslog) sshd is only in the journal. The package's
 	# own setup covers that; this is for a CrowdSec that was configured before.
-	if ! grep -rqsE 'auth\.log|ssh(d)?\.service' /etc/crowdsec/acquis.yaml /etc/crowdsec/acquis.d; then
+	if ! grep -rqsE 'auth\.log|log/secure|ssh(d)?\.service' /etc/crowdsec/acquis.yaml /etc/crowdsec/acquis.d; then
 		install -d /etc/crowdsec/acquis.d
-		printf 'source: journalctl\njournalctl_filter:\n  - "_SYSTEMD_UNIT=ssh.service"\nlabels:\n  type: syslog\n' >/etc/crowdsec/acquis.d/warden-sshd.yaml
+		unit=$(ssh_unit)
+		unit=${unit:-sshd}
+		printf 'source: journalctl\njournalctl_filter:\n  - "_SYSTEMD_UNIT=%s.service"\nlabels:\n  type: syslog\n' "$unit" >/etc/crowdsec/acquis.d/warden-sshd.yaml
 	fi
 	# Coolify's proxy, once its access log is switched on as the UI explains.
 	if [ -d /data/coolify/proxy ] && ! grep -rqs traefik /etc/crowdsec/acquis.yaml /etc/crowdsec/acquis.d; then
@@ -365,6 +446,7 @@ main() {
 	[ -z "$FINGERPRINT" ] || [ ${#FINGERPRINT} = 64 ] || die "--ca-fingerprint must be 64 hexadecimal digits"
 
 	if [ $STAGE = 1 ]; then
+		command -v flock >/dev/null || install_tools
 		exec 9>/run/warden-install.lock
 		flock -n 9 || die "another installation is running"
 		rm -rf /var/lib/warden-install
@@ -379,10 +461,7 @@ main() {
 		(umask 077 && printf '%s' "$TOKEN" >$WORK/token)
 		TOKEN=
 		[ -s $WORK/token ] || [ -e $ETC/enrolled ] || die "--token is required"
-		if ! command -v openssl >/dev/null || ! command -v curl >/dev/null || ! command -v nft >/dev/null || ! command -v ss >/dev/null; then
-			apt_get update
-			apt_get install ca-certificates curl openssl nftables iproute2
-		fi
+		have_tools || install_tools
 		fetch_release
 		say "release $VERSION verified"
 		# Continue in the verified copy, without the token in the arguments.
