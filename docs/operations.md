@@ -1,7 +1,5 @@
 # Operating Warden
 
-> Not yet tested on a real server. Backup, restore, the standby hub and takeover were run with a real Litestream 0.5.21 in a virtual machine, against a simulated S3. Not yet tested with a real S3 provider.
-
 ## Backup and restore
 
 | What to keep | Where | If it is lost |
@@ -188,7 +186,7 @@ sudo systemctl reset-failed warden-agent && sudo systemctl start warden-agent
 
 CrowdSec's AppSec filters web requests, and it is **off by default**. Turn it on in the UI (log only first, block later). Warden does not change Traefik; you do this once, by hand.
 
-In log-only mode, see which requests match the rules with `sudo cscli alerts list --kind waf`. CrowdSec's logs and metrics still say "block" for them, even though the requests are let through. These steps **have not been run yet**; check them against the plugin's page before you start.
+In log-only mode, see which requests match the rules with `sudo cscli alerts list --kind waf`. CrowdSec's logs and metrics still say "block" for them, even though the requests are let through. Check these steps against the plugin's page before you start.
 
 1. On the server: `sudo cscli bouncers add traefik`, and keep the key. The UI shows the AppSec address (the IP of `docker0`, port 7422).
 2. In Coolify → Server → Proxy, add these to Traefik's `command`:

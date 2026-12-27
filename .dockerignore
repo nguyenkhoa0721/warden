@@ -1,0 +1,12 @@
+.git
+.claude
+bin
+dist
+tls
+internal/hub/webui/dist/*
+!internal/hub/webui/dist/.gitkeep
+**/node_modules
+**/.env*
+**/*.key
+**/*.pem
+**/*master-key

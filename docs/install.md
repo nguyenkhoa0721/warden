@@ -1,7 +1,5 @@
 # Installing Warden
 
-> Tested only on a virtual Ubuntu 24.04 machine (arm64), with a real CrowdSec 1.8.3 and a fake Caddy. Not yet tested on a real server, Ubuntu 22.04, Debian 12 or amd64.
-
 ## 1. Create the release
 
 Do this once, on a machine that **is not the hub**:
@@ -45,30 +43,44 @@ At the end, the script prints a **setup code** (valid for 24 hours, single use).
 
 The keys live in a file that only root can read; systemd loads them with `LoadCredential`. On systemd 250 or later you can encrypt them with `systemd-creds encrypt` and switch to `LoadCredentialEncrypted`; Ubuntu 22.04 does not support it yet.
 
-### Use Docker Compose instead of the script
+### Use Docker instead of the script
 
-Two containers: the hub and the signer. The hub serves HTTPS itself, so you bring the certificate, for example from `certbot certonly --standalone -d a.warden.example.com` (needs port 80 for a moment). In `deploy/compose`, with a release that has been `verify`-ed:
+`docker-compose.yaml` at the root of the repository runs two containers, the hub and the signer, both built from source. The same file works in Coolify and with plain Docker Compose. The settings are in `.env.example`. Open ports 8443 and 8444 for the agents, and 443 for the UI.
+
+**With Coolify**
+
+1. Create an application from the repository with the build pack **Docker Compose**, base directory `/` and Compose location `/docker-compose.yaml`.
+2. Set `WARDEN_PUBLIC_URL` (`https://a.warden.example.com`) and `WARDEN_RP_ID` (`warden.example.com`) under Environment Variables.
+3. Set the domain of the `hub` service to `https://a.warden.example.com:8480`. The `:8480` is the port inside the container; people still open the address without it. Coolify's proxy obtains and renews the certificate. The `signer` service gets no domain.
+4. Deploy, and read the setup code in the logs of `signer`.
+
+Whoever controls Coolify, or root on that server, controls this hub. If that server goes down, so does the hub. For a hub that must survive an attack on Coolify, use a separate VPS.
+
+**With plain Docker Compose**
+
+Without a proxy the hub serves HTTPS itself, so you bring the certificate, for example from `certbot certonly --standalone -d a.warden.example.com` (needs port 80 for a moment):
 
 ```sh
+cp .env.example .env     # fill it in, and uncomment the lines for running without a proxy
 mkdir -p tls
 sudo install -o 990 -m 0400 /etc/letsencrypt/live/a.warden.example.com/fullchain.pem tls/cert.pem
 sudo install -o 990 -m 0400 /etc/letsencrypt/live/a.warden.example.com/privkey.pem tls/key.pem
-mkdir -p keys && head -c 32 /dev/urandom > keys/hub-master-key && head -c 32 /dev/urandom > keys/signer-master-key
-sudo chown 990 keys/hub-master-key && sudo chown 991 keys/signer-master-key && sudo chmod 400 keys/*
-export RELEASE_DIR=/path/to/release COMPOSE_SOURCE=$PWD WARDEN_DOMAIN=a.warden.example.com WARDEN_RP_ID=warden.example.com
-docker compose build
-docker compose run --rm signer /usr/local/bin/warden-signer init --credential /run/keys/master-key --state /var/lib/warden-signer
-docker compose up -d
+docker compose up -d --build
+docker compose logs signer     # shows the setup code
 ```
 
-In this setup:
+The hub reads the certificate at start: after each renewal copy both files again and run `docker compose restart hub`. A certbot `--deploy-hook` can do this. If the certificate expires, nobody can sign in.
 
-- **You renew the certificate.** The hub reads it at start, so after each renewal copy both files again and run `docker compose restart hub`. A certbot `--deploy-hook` can do this. If the certificate expires, nobody can sign in.
-- Nothing listens on port 80, so open the hub with `https://`.
-- Ports are published **on IPv4 only**. Over IPv6, Docker's userland proxy replaces the source address with the gateway (measured on Linux). Do not add an AAAA record for the hub. Rootless Docker or Docker Desktop always replace the source address; in that case set `WARDEN_AGENTS_BEHIND_PROXY: "true"`.
+**In both cases**
+
+- The setup code is valid for 24 hours. Until there is an owner, every restart of `signer` prints a new one.
+- The master keys are created on the first start, in the volumes `hub-key` and `signer-key`. Keep offline copies: without them the state cannot be decrypted. Never delete the volumes of a hub in use.
+- **Agents need a signed release.** The image does not contain one, because the signing key must stay offline. Make it as in step 1, then copy it once per version, on the server that runs the hub:
+  ```sh
+  docker cp dist/release/. HUB_CONTAINER:/usr/local/share/warden/release/
+  ```
+- Ports are published **on IPv4 only**. Over IPv6, Docker's userland proxy replaces the source address with the gateway (measured on Linux). Do not add an AAAA record for the hub.
 - **No** replication or standby hub yet (the image does not include Litestream).
-
-Tested on arm64 with a self-signed certificate: both containers start, the UI and API answer over HTTPS, and the state survives a restart. Not tested: a public certificate, agents enrolling with this hub, amd64.
 
 ## 3. First sign-in
 

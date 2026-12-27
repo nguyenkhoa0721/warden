@@ -1,0 +1,69 @@
+# The hub and the signer, built from this repository. The same file runs with
+# plain Docker Compose and as a Coolify application; .env.example lists the
+# settings and docs/install.md the steps. It has no variables in volume paths,
+# because Coolify refuses them.
+services:
+  signer:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+    user: "991:990"
+    command: ["signer"]
+    environment:
+      WARDEN_PUBLIC_URL: ${WARDEN_PUBLIC_URL:?}
+      WARDEN_RP_ID: ${WARDEN_RP_ID:?}
+    network_mode: none
+    volumes:
+      - signer-state:/var/lib/warden-signer
+      - signer-key:/var/lib/warden-signer-key
+      - signer-socket:/run/warden-signer
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  hub:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+    depends_on: [signer]
+    user: "990:989"
+    group_add: ["990"]
+    command: ["hub"]
+    environment:
+      WARDEN_PUBLIC_URL: ${WARDEN_PUBLIC_URL:?}
+      WARDEN_RP_ID: ${WARDEN_RP_ID:?}
+      WARDEN_ADMIN_CIDRS: ${WARDEN_ADMIN_CIDRS:-}
+      WARDEN_HTTP_LISTEN: ":8480"
+      # Set both to serve HTTPS here. Left empty, a proxy such as Coolify's does it.
+      WARDEN_TLS_CERT: ${WARDEN_TLS_CERT:-}
+      WARDEN_TLS_KEY: ${WARDEN_TLS_KEY:-}
+      # A proxy in another container has no fixed address, so the ranges Docker
+      # hands out are trusted. The port is published on loopback by default.
+      WARDEN_TRUSTED_PROXY: ${WARDEN_TRUSTED_PROXY:-10.0.0.0/8,172.16.0.0/12}
+      CREDENTIALS_DIRECTORY: /var/lib/warden-hub-key
+    # Agents use their own TLS and must not go through a proxy. IPv4 only: over
+    # IPv6 Docker would hide the caller's address.
+    ports:
+      - "${HUB_BIND_IP:-127.0.0.1}:${HUB_BIND_PORT:-8480}:8480"
+      - "0.0.0.0:8443:8443"
+      - "0.0.0.0:8444:8444"
+    volumes:
+      - hub-state:/var/lib/warden-hub
+      - hub-key:/var/lib/warden-hub-key
+      - signer-socket:/run/warden-signer
+      - release:/usr/local/share/warden/release
+      - ./tls:/run/tls:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  signer-state:
+  signer-key:
+  signer-socket:
+  hub-state:
+  hub-key:
+  release:

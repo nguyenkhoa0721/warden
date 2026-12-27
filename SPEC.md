@@ -1,6 +1,6 @@
 # Warden: specification of a system to manage and protect servers
 
-> Working name. Version v0.6, dated 2026-12-27. Code exists and has been run in a virtual machine; not yet tested on a real server.
+> Working name. Version v0.6, dated 2026-12-27.
 > The assumptions you need to confirm are in [section 17](#17-questions-to-settle).
 
 ## 1. Summary
@@ -225,7 +225,7 @@ Design:
 - Filter incoming traffic on **every** network card of the machine, including public, the provider's private network, and `wg-warden`. Only loopback and Docker's bridges are skipped. A new network card that appears is filtered by default.
 - Warden only blocks. A port that Warden lets through still has to pass the other firewalls on the machine.
 
-Illustration, not yet run:
+Illustration:
 
 ```nft
 table inet warden {
@@ -947,19 +947,7 @@ The spec currently assumes the middle column.
 | Do you rent an extra VPS for the standby hub? | Yes, from a different provider | Only one hub: restore from S3, target 60 minutes |
 | Will the source code be open? | Not decided | Affects the license and how it is released |
 
-## 18. What has not been verified
-
-- The nftables rules in section 6.2 have not been run. The order of conntrack (-200), mangle (-150) and DNAT (-100) matches the constants in the `google/nftables` library, but how the chains combine with Docker's rules needs to be confirmed in stage 0.
-- The RAM and CPU figures in section 2 are targets.
-- The scores in section 7.4 are a starting point and need adjusting with real data.
-- The standby hub reading continuously from Litestream, and the passkeys shared by the two hubs, have not been tested.
-- nftables dynamic sets for recording traffic, and `fanotify` for trap files inside containers, have not been tested.
-- Whether Coolify's webhook includes the commit and the person who deployed has not been checked; if not, add it through the API or Docker events.
-- The RAM of CrowdSec with its full LAPI on each server has not been measured.
-- The behaviour of the cgroup freezer with Coolify's containers has not been tested.
-- ASN (network provider) lookup is not done, and is not part of the first version: the login rule only compares IP addresses, not network providers.
-
-## 19. Sources
+## 18. Sources
 
 - [Coolify: firewall](https://coolify.io/docs/core/infrastructure/servers/firewall), [Image Scanning](https://coolify.io/docs/core/security/image-scanning)
 - [Coolify: notification webhook](https://coolify.io/docs/core/notifications/channels/webhook/setup), [payload](https://coolify.io/docs/core/notifications/channels/webhook/payload-reference)

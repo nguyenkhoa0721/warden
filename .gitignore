@@ -32,8 +32,7 @@ coverage/
 *.p12
 master-key
 *-master-key
-/deploy/compose/keys/
-/deploy/compose/tls/
+/tls/
 
 # Local tools and editors
 .claude/settings.local.json
