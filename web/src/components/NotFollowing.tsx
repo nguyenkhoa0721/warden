@@ -15,7 +15,7 @@ export function NotFollowing({ server, labelled = true }: { server: Server; labe
     <span className="flex flex-wrap items-center gap-2">
       {labelled ? <Badge tone="bad">{t('srv.notFollowing')}</Badge> : null}
       {server.reenroll_needed ? (
-        <span className="max-w-60 text-xs whitespace-normal text-muted">{t('srv.reenroll')}</span>
+        <span className="max-w-60 text-xs whitespace-normal text-muted-foreground">{t('srv.reenroll')}</span>
       ) : owner ? (
         <Button size="sm" onClick={() => approve({ action: 'hub.lead', params: { server_ids: [server.id] } })}>
           {t('srv.lead')}

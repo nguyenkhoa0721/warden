@@ -3,8 +3,8 @@
  * classes on the elements. Colours, sizes and breakpoints are decided here.
  */
 @import 'tailwindcss';
+@import 'tw-animate-css';
 /* Third-party sheets sit below the utilities, so a utility can restyle them. */
-@import 'uplot/dist/uPlot.min.css' layer(components);
 @import '@xterm/xterm/css/xterm.css' layer(components);
 
 /* `static` keeps every variable: the charts and the terminal read them from script. */
@@ -15,25 +15,33 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  --color-bg: light-dark(#f6f6f8, #0a0a0d);
-  --color-surface: light-dark(#ffffff, #101014);
-  --color-card: light-dark(#ffffff, #15151a);
-  --color-raised: light-dark(#ffffff, #1a1a21);
-  --color-hover: light-dark(#0b0b1409, #ffffff0a);
-  --color-active: light-dark(#0b0b1412, #ffffff12);
-  --color-line: light-dark(#e6e6eb, #23232b);
-  --color-line-strong: light-dark(#d3d3db, #32323d);
+  /* The names are shadcn's, so its components drop in as they are. */
+  --color-background: light-dark(#f7f7f8, #0b0b0e);
+  --color-surface: light-dark(#ffffff, #0f0f13);
+  --color-card: light-dark(#ffffff, #141419);
+  --color-card-foreground: light-dark(#17171c, #ededf2);
+  --color-popover: light-dark(#ffffff, #1a1a21);
+  --color-popover-foreground: light-dark(#17171c, #ededf2);
+  --color-border: light-dark(#e8e8ec, #212128);
+  --color-input: light-dark(#dcdce2, #2d2d37);
   --color-scrim: light-dark(#0b0b1466, #000000a6);
 
-  --color-fg: light-dark(#17171c, #ededf2);
-  --color-muted: light-dark(#62626e, #9a9aa8);
+  --color-foreground: light-dark(#17171c, #ededf2);
+  --color-muted: light-dark(#f2f2f5, #1b1b22);
+  --color-muted-foreground: light-dark(#62626e, #9a9aa8);
   --color-faint: light-dark(#8b8b97, #696977);
 
-  --color-accent: light-dark(#5b47d6, #a293ff);
-  --color-accent-solid: light-dark(#5b47d6, #6d5ae0);
-  --color-accent-hover: light-dark(#4d3ac2, #7d6bee);
-  --color-accent-soft: light-dark(#5b47d614, #8b7cf62b);
-  --color-on-accent: #ffffff;
+  --color-primary: light-dark(#5b47d6, #6d5ae0);
+  --color-primary-hover: light-dark(#4d3ac2, #7d6bee);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: light-dark(#0b0b1412, #ffffff12);
+  --color-secondary-foreground: light-dark(#17171c, #ededf2);
+  --color-accent: light-dark(#0b0b1409, #ffffff0a);
+  --color-accent-foreground: light-dark(#17171c, #ffffff);
+  --color-destructive: light-dark(#c2302f, #f4706d);
+  --color-ring: light-dark(#5b47d6, #8b7cf6);
+  --color-brand: light-dark(#5b47d6, #a293ff);
+  --color-brand-soft: light-dark(#5b47d614, #8b7cf62b);
 
   --color-ok: light-dark(#107a4a, #3ecf8e);
   --color-warn: light-dark(#925f00, #f2b441);
@@ -44,8 +52,8 @@
   --color-bad-soft: light-dark(#c2302f12, #f4706d1f);
   --color-info-soft: light-dark(#1f66c912, #62a8ff1c);
 
-  --color-series-1: light-dark(#5b47d6, #a293ff);
-  --color-series-2: light-dark(#0f8a86, #46c9c4);
+  --color-series-1: light-dark(#5b47d6, #7c6cf0);
+  --color-series-2: light-dark(#008f87, #149e96);
 
   --color-logo-light: light-dark(#8b7cf6, #d3ccff);
   --color-logo-mid: light-dark(#5b47d6, #a293ff);
@@ -99,7 +107,7 @@
 }
 
 @utility bg-dots {
-  background-image: radial-gradient(circle, var(--color-line-strong) 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--color-input) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 @utility h-terminal {
@@ -117,14 +125,14 @@
     color-scheme: light dark;
   }
   body {
-    @apply bg-bg font-sans text-base text-fg antialiased max-nav:text-md;
+    @apply bg-background font-sans text-base text-foreground antialiased max-nav:text-md;
     font-feature-settings: 'cv11', 'ss01';
   }
   a {
-    @apply text-accent hover:underline;
+    @apply text-brand hover:underline;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-1 outline-accent;
+    @apply outline-2 outline-offset-1 outline-ring;
   }
   ::selection {
     @apply bg-selection;

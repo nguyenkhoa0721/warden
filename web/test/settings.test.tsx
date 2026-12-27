@@ -55,7 +55,7 @@ it('saves administrator addresses behind a passkey and says when firewalls get t
 it('turns automatic freezing on behind a passkey', async () => {
   const puts = hub({})
   show('/settings/detect')
-  fireEvent.click(await screen.findByRole('button', { name: 'Pause intruders automatically' }))
+  fireEvent.click(await screen.findByRole('switch', { name: 'Pause intruders automatically' }))
   await waitFor(() => expect(puts.map((p) => p.stepUp)).toEqual([undefined, 'stp_1']))
 })
 

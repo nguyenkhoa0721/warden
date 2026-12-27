@@ -36,7 +36,12 @@ export default defineConfig(async ({ command, mode }) => {
   const mock = command === 'serve' && mode !== 'test' && !hub
   return {
     plugins: [react(), tailwindcss(), precompress(), mock ? (await import('./mock/plugin.ts')).mockApi() : null],
-    resolve: mock ? { alias: [{ find: /^.*\/lib\/webauthn$/, replacement: join(root, 'mock/webauthn.ts') }] } : {},
+    resolve: {
+      alias: [
+        { find: /^@\//, replacement: join(root, 'src/') },
+        ...(mock ? [{ find: /^.*\/lib\/webauthn$/, replacement: join(root, 'mock/webauthn.ts') }] : []),
+      ],
+    },
     server: hub ? { proxy: { '/api': { target: hub, ws: true, secure: false } } } : {},
     build: {
       outDir,

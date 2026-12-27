@@ -77,11 +77,11 @@ function Tools({ servers, data }: { servers: Server[]; data: Data }) {
           </form>
           <ErrorBanner error={explain.error ?? test.error ?? operation.error} />
           {explain.data ? (
-            <div className="overflow-hidden rounded-md border border-line" role="status">
-              <div className="border-b border-line bg-hover px-3 py-2">
+            <div className="overflow-hidden rounded-md border border-border" role="status">
+              <div className="border-b border-border bg-accent px-3 py-2">
                 <Ok ok={explain.data.allowed} yes={t('con.allowed')} no={t('con.denied')} />
               </div>
-              <ol className="divide-y divide-line *:px-3 *:py-2">
+              <ol className="divide-y divide-border *:px-3 *:py-2">
                 {explain.data.steps.map((s, i) => (
                   <li key={i} className="flex flex-wrap items-center gap-2">
                     <Ok ok={s.ok} yes={t('con.stepOk')} no={t('con.stepFail')} /> {visible(s.text)}
@@ -103,7 +103,7 @@ function Tools({ servers, data }: { servers: Server[]; data: Data }) {
       <div className="flex min-w-0 flex-col gap-3.5">
         {ready ? (
           <Card title={t('con.compare')} flush>
-            <p className="p-4 text-xs text-muted">{t('con.compareHelp')}</p>
+            <p className="p-4 text-xs text-muted-foreground">{t('con.compareHelp')}</p>
             {paths.length ? (
               <Rows ruled>
                 {paths.map((e, i) => (
@@ -116,11 +116,11 @@ function Tools({ servers, data }: { servers: Server[]; data: Data }) {
                 ))}
               </Rows>
             ) : (
-              <p className="px-4 pb-4 text-xs text-muted">{t('con.noPath')}</p>
+              <p className="px-4 pb-4 text-xs text-muted-foreground">{t('con.noPath')}</p>
             )}
           </Card>
         ) : (
-          <p className="text-xs text-muted">{t('con.pick')}</p>
+          <p className="text-xs text-muted-foreground">{t('con.pick')}</p>
         )}
         {ready && can ? (
           <Card title={t('con.pairRoute')}>

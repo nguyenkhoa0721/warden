@@ -64,7 +64,7 @@ export function Ai() {
         <div className="min-w-0">
           {levelText(c.level)}
           {c.tools?.length ? (
-            <span className="block truncate font-mono text-xs text-muted focus:whitespace-normal" tabIndex={0} title={visible(c.tools.join(', '))}>
+            <span className="block truncate font-mono text-xs text-muted-foreground focus:whitespace-normal" tabIndex={0} title={visible(c.tools.join(', '))}>
               {visible(c.tools.join(', '))}
             </span>
           ) : null}

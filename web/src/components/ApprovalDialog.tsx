@@ -20,8 +20,8 @@ export function Changes({ changes }: { changes: ServerChange[] }) {
   return (
     <>
       {changes.map((c) => (
-        <div className="overflow-hidden rounded-md border border-line" key={c.server_id}>
-          <div className="border-b border-line bg-hover px-3 py-2">
+        <div className="overflow-hidden rounded-md border border-border" key={c.server_id}>
+          <div className="border-b border-border bg-accent px-3 py-2">
             <strong>{visible(c.server_name)}</strong>
           </div>
           <ul className="font-mono text-xs *:px-3 *:py-1 *:wrap-anywhere">
@@ -247,11 +247,11 @@ export default function ApprovalDialog({ request, onClose }: { request: Approval
             <p className="text-md font-semibold">{visible(approval.summary)}</p>
             <Warnings warnings={approval.warnings ?? []} />
             <h3 className="font-semibold">{t('approval.changes')}</h3>
-            {approval.changes?.length ? <Changes changes={approval.changes} /> : <p className="text-xs text-muted">{t('approval.noChanges')}</p>}
+            {approval.changes?.length ? <Changes changes={approval.changes} /> : <p className="text-xs text-muted-foreground">{t('approval.noChanges')}</p>}
             {names.map((name) => (
               <Field key={name} label={t('approval.typeName', { name })} value={typed[name] ?? ''} onChange={(v) => setTyped((s) => ({ ...s, [name]: v }))} />
             ))}
-            <p className="text-xs text-muted">{expired ? t('approval.expired') : t('approval.expiresIn', { t: countdown(left) })}</p>
+            <p className="text-xs text-muted-foreground">{expired ? t('approval.expired') : t('approval.expiresIn', { t: countdown(left) })}</p>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button onClick={onClose}>{t('common.cancel')}</Button>
               {expired ? (

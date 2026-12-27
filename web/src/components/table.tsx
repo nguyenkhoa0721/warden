@@ -60,17 +60,17 @@ export function List<D extends { id: string | number }>({
             />
           ) : null}
           {filters}
-          {searchable ? <span className="ml-auto text-xs text-muted">{t('common.rows', { n: found.length })}</span> : null}
+          {searchable ? <span className="ml-auto text-xs text-muted-foreground">{t('common.rows', { n: found.length })}</span> : null}
         </div>
       ) : null}
       {rows.length === 0 && none !== undefined ? (
         none
       ) : (
-        <div className="overflow-hidden rounded-lg border border-line bg-card shadow-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
           <DataTable label={label} columns={columns} rows={found.slice(current * pageSize, (current + 1) * pageSize)} onRow={onRow} />
-          {found.length === 0 ? <p className="px-4 py-8 text-center text-muted">{t('common.noMatch')}</p> : null}
+          {found.length === 0 ? <p className="px-4 py-8 text-center text-muted-foreground">{t('common.noMatch')}</p> : null}
           {last > 0 || hasMore ? (
-            <nav className="flex items-center justify-end gap-2 border-t border-line px-4 py-2" aria-label={label}>
+            <nav className="flex items-center justify-end gap-2 border-t border-border px-4 py-2" aria-label={label}>
               {hasMore ? (
                 <Button size="sm" variant="ghost" onClick={onMore}>
                   {t('common.loadMore')}
@@ -78,7 +78,7 @@ export function List<D extends { id: string | number }>({
               ) : null}
               {last > 0 ? (
                 <>
-                  <span className="text-xs text-muted">{t('common.page', { n: current + 1, total: last + 1 })}</span>
+                  <span className="text-xs text-muted-foreground">{t('common.page', { n: current + 1, total: last + 1 })}</span>
                   <Button size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>
                     {t('common.previous')}
                   </Button>

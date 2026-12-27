@@ -25,7 +25,7 @@ export function Loaded<D>({ query, empty, children }: { query: QueryLike<D>; emp
   if (data === undefined) {
     if (error) return <ErrorBanner error={error} onRetry={() => void query.refetch()} />
     return (
-      <div className="flex justify-center py-12 text-muted" role="status">
+      <div className="flex justify-center py-12 text-muted-foreground" role="status">
         <Spinner label={t('common.loading')} />
       </div>
     )
@@ -75,7 +75,7 @@ export function PageTitle({ title, children, count, detail }: { title: ReactNode
 }
 
 export function Time({ at }: { at: string | undefined }) {
-  if (!at) return <span className="text-xs text-muted">–</span>
+  if (!at) return <span className="text-xs text-muted-foreground">–</span>
   // Past a month a distance in days says less than the date.
   // oxlint-disable-next-line react/purity -- a distance from now is read at render; refetches render again.
   const far = Math.abs(Date.parse(at) - Date.now()) > 30 * 86_400_000
@@ -99,7 +99,7 @@ export function Untrusted({ data }: { data: Record<string, unknown> | undefined 
       <dl className="mt-0.5 font-mono text-xs">
         {entries.slice(0, 40).map(([k, v]) => (
           <div key={k} className="flex flex-wrap gap-2">
-            <dt className="text-muted">{visible(k, 100)}</dt>
+            <dt className="text-muted-foreground">{visible(k, 100)}</dt>
             <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap">
               <bdi>{visible(v)}</bdi>
             </dd>

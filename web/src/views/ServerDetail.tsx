@@ -42,7 +42,7 @@ function Charts({ id }: { id: string }) {
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented label={t('chart.range')} value={range} onChange={setRange} options={RANGES.map((r) => ({ value: r, text: r }))} />
-        <span className="ml-auto text-xs text-muted">{t('chart.markers')}</span>
+        <span className="ml-auto text-xs text-muted-foreground">{t('chart.markers')}</span>
       </div>
       <Loaded query={query}>
         {(m) => {
@@ -345,7 +345,7 @@ function Settings({ server }: { server: Data }) {
                 <Field label={t('srv.privateNetwork')} help={t('srv.privateNetworkHelp')} value={network} onChange={setNetwork} />
                 <div>
                   <Checkbox label={t('srv.isCoolify')} checked={coolify} onChange={setCoolify} />
-                  <p className="text-xs text-muted">{t('srv.isCoolifyHelp')}</p>
+                  <p className="text-xs text-muted-foreground">{t('srv.isCoolifyHelp')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" variant="primary" loading={save.isPending}>
@@ -360,7 +360,7 @@ function Settings({ server }: { server: Data }) {
             <>
               <Card title={t('srv.traps')}>
                 <div className="flex min-w-0 flex-col gap-3.5">
-                  <p className="text-xs text-muted">{t('srv.trapsHelp')}</p>
+                  <p className="text-xs text-muted-foreground">{t('srv.trapsHelp')}</p>
                   <div>
                     <Button onClick={() => approve({ action: 'traps.set', params: { server_id: server.id, enabled: !server.traps_enabled } })}>
                       {server.traps_enabled ? t('srv.disableTraps') : t('srv.enableTraps')}
@@ -398,7 +398,7 @@ function Settings({ server }: { server: Data }) {
                   </Button>
                 </div>
               </Card>
-              <Card title={t('srv.agent')} actions={<span className="font-mono text-xs text-muted">{visible(server.agent_version)}</span>}>
+              <Card title={t('srv.agent')} actions={<span className="font-mono text-xs text-muted-foreground">{visible(server.agent_version)}</span>}>
                 <div className="flex flex-wrap items-start gap-2">
                   <Field label={t('srv.version')} value={version} onChange={setVersion} />
                   <Button
@@ -441,7 +441,7 @@ function Settings({ server }: { server: Data }) {
         <>
           <Card title={t('srv.isolation')} danger>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted">{t('srv.isolationHelp')}</p>
+              <p className="text-xs text-muted-foreground">{t('srv.isolationHelp')}</p>
               {isolated ? (
                 <Button onClick={() => approve({ action: 'server.release', params: { server_ids: [server.id] }, askReason: true })}>
                   {t('action.release')}
@@ -517,7 +517,7 @@ export function ServerDetail() {
                 </Button>
               ) : null}
             </PageTitle>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
               <Status value={server.status} />
               <FirewallChip server={server} />
               <span>{visible(server.os)}</span>

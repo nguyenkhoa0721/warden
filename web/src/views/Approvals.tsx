@@ -42,19 +42,19 @@ export function Approvals() {
         {(rows) => (
           <ul className="flex flex-col gap-3">
             {rows.map((p) => (
-              <li key={p.id} className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-line bg-card p-4 shadow-card">
+              <li key={p.id} className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card p-4 shadow-card">
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-md font-semibold">{visible(p.summary)}</strong>
                   <Badge>{visible(p.action)}</Badge>
                   {p.status !== 'pending' ? <Status value={p.status} /> : null}
                 </div>
-                <div className="text-xs text-muted">
+                <div className="text-xs text-muted-foreground">
                   {t('apr.by', { who: visible(p.client_name) })} · <Time at={p.created_at} /> · {t('ban.expires')} <Time at={p.expires_at} />
                 </div>
                 <div>
                   <bdi>{visible(p.reason)}</bdi>
                 </div>
-                <div className="text-xs text-muted">
+                <div className="text-xs text-muted-foreground">
                   {t('apr.risk')}: {visible(p.risk)}
                 </div>
                 {p.manual && p.status === 'pending' ? (

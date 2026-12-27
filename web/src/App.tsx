@@ -32,7 +32,7 @@ export function App() {
   const t = useT()
   const session = useSession()
   const loading = (
-    <div className="flex justify-center py-12 text-muted" role="status">
+    <div className="flex justify-center py-12 text-muted-foreground" role="status">
       <Spinner label={t('common.loading')} />
     </div>
   )

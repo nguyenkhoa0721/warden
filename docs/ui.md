@@ -10,7 +10,7 @@ One set of components, one theme. A screen is put together from them; it does no
 | `web/src/ui/` | Components that know nothing about Warden: button, field, table, card, list, dialog, menu, badge |
 | `web/src/components/` | Components that do: server meters, approval dialog, lists with search and paging |
 
-Behaviour (focus, keyboard, dialogs, menus) comes from Base UI. Icons come from Lucide. No component may add a `<style>` element: the hub's content security policy refuses it, except on the terminal page.
+The components are shadcn/ui on Base UI, restyled and cut down to what is used. `bunx shadcn@latest add <name>` adds one; it then needs our `cn`, our token names, no `dark:` variants (`light-dark()` in the theme already does that) and no `<style>` element or `style` attribute. Behaviour (focus, keyboard, dialogs, menus) comes from Base UI. Icons come from Lucide. No component may add a `<style>` element: the hub's content security policy refuses it, except on the terminal page.
 
 ## Styling
 
@@ -32,4 +32,4 @@ Utility classes on the elements; `index.css` is the only stylesheet. Variants ar
 - **State** is a `Badge` or an icon with words. Colour alone never says it.
 - **Views of one thing** are `Tabs` (each with an address). A filter or a range is `Segmented` or `Choice`.
 - **Nothing to show** is `Empty`; something to act on is `Callout`.
-- **Charts** share one component: percentages are drawn from 0 to 100, the pointer reads every chart at the same moment, and changes are dashed lines.
+- **Charts** share one component on Recharts: percentages are drawn from 0 to 100, the pointer reads every chart at the same moment, and changes are dashed lines.

@@ -20,8 +20,8 @@ function themeColours(): ITheme {
   const style = getComputedStyle(document.documentElement)
   const read = (name: string) => style.getPropertyValue(name).trim() || undefined
   const colours = colourReader(document.body)
-  const background = colours.read('var(--color-bg)'),
-    foreground = colours.read('var(--color-fg)')
+  const background = colours.read('var(--color-background)'),
+    foreground = colours.read('var(--color-foreground)')
   colours.done()
   const theme: Record<string, string | undefined> = {
     background,
@@ -122,10 +122,10 @@ export function Terminal() {
   return (
     <>
       <PageTitle title={`${t('term.title')}: ${name}`}>{serverId ? <Link to={`/servers/${enc(serverId)}`}>{t('term.back')}</Link> : null}</PageTitle>
-      <p className="mb-4 text-xs text-muted" role="status">
+      <p className="mb-4 text-xs text-muted-foreground" role="status">
         {t(`term.${state}`, { name, user: visible(user) || '?' })}
       </p>
-      <div className="h-terminal min-h-80 overflow-hidden rounded-lg border border-line bg-bg p-3" ref={ref} />
+      <div className="h-terminal min-h-80 overflow-hidden rounded-lg border border-border bg-background p-3" ref={ref} />
     </>
   )
 }

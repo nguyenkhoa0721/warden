@@ -206,12 +206,12 @@ function AutoFreeze({ on }: { on: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong id="auto-freeze">{t('set.autoFreeze')}</strong>
         <span className="flex items-center gap-2">
-          <span className="text-xs text-muted">{t(on ? 'set.on' : 'set.off')}</span>
+          <span className="text-xs text-muted-foreground">{t(on ? 'set.on' : 'set.off')}</span>
           <Switch labelledBy="auto-freeze" pressed={on} disabled={save.isPending} onChange={(next) => save.mutate(next)} />
         </span>
       </div>
       <p>{t('set.autoFreezeHelp')}</p>
-      <p className="text-xs text-muted">{t('set.autoFreezeHold')}</p>
+      <p className="text-xs text-muted-foreground">{t('set.autoFreezeHold')}</p>
     </div>
   )
 }
@@ -305,7 +305,7 @@ function Users() {
                     >
                       {t('common.delete')}
                     </Button>
-                    {lastOwner(u, rows) ? <p className="min-w-55 text-xs whitespace-normal text-muted">{t('set.lastOwner')}</p> : null}
+                    {lastOwner(u, rows) ? <p className="min-w-55 text-xs whitespace-normal text-muted-foreground">{t('set.lastOwner')}</p> : null}
                   </div>
                 ),
               },
@@ -493,8 +493,8 @@ export function Settings() {
     <Link
       key={id}
       className={cn(
-        'flex min-h-7.5 shrink-0 items-center rounded-sm px-2 font-medium text-muted hover:bg-hover hover:text-fg hover:no-underline',
-        id === section && 'bg-active text-fg',
+        'flex min-h-7.5 shrink-0 items-center rounded-sm px-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground hover:no-underline',
+        id === section && 'bg-secondary text-foreground',
       )}
       to={`/settings/${id}`}
       aria-current={id === section ? 'page' : undefined}

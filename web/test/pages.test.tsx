@@ -224,8 +224,8 @@ it('offers to re-apply the unchanged rules to servers with an outdated server li
 it('turns automatic freezing on from the settings, off until someone does', async () => {
   const calls = fakeHub({ 'GET /session': session, 'GET /settings': () => ({}), 'PUT /settings': () => ({}) })
   show('/settings/detect', '/settings/:section?', <Settings />)
-  const toggle = await screen.findByRole('button', { name: 'Pause intruders automatically' })
-  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  const toggle = await screen.findByRole('switch', { name: 'Pause intruders automatically' })
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
   expect(screen.getByText(/pauses automatic freezing on that server for 24 hours/)).toBeTruthy()
   fireEvent.click(toggle)
   await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ detect: { auto_freeze: true } }))

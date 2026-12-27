@@ -7,7 +7,6 @@ import { useT } from '../lib/i18n'
 import { useServers } from '../lib/queries'
 import { visible } from '../lib/untrusted'
 import { cn } from '../lib/cn'
-import { menuItem } from '../ui/overlay'
 
 export interface Place {
   to: string
@@ -59,12 +58,12 @@ export function CommandMenu({ pages, open, onOpen }: { pages: Place[]; open: boo
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs" />
-        <Dialog.Popup className="fixed inset-x-3 top-1/6 z-50 mx-auto flex max-h-4/5 max-w-140 flex-col overflow-hidden rounded-lg border border-line-strong bg-card shadow-pop">
+        <Dialog.Popup className="fixed inset-x-3 top-1/6 z-50 mx-auto flex max-h-4/5 max-w-140 flex-col overflow-hidden rounded-lg border border-input bg-card shadow-pop">
           <Dialog.Title className="sr-only">{t('nav.search')}</Dialog.Title>
-          <div className="flex items-center gap-2.5 border-b border-line px-4 text-muted">
+          <div className="flex items-center gap-2.5 border-b border-border px-4 text-muted-foreground">
             <Search size={16} aria-hidden="true" />
             <input
-              className="h-12 flex-1 bg-transparent text-md text-fg outline-none"
+              className="h-12 flex-1 bg-transparent text-md text-foreground outline-none"
               aria-label={t('nav.searchPlaceholder')}
               placeholder={t('nav.searchPlaceholder')}
               value={text}
@@ -93,7 +92,7 @@ export function CommandMenu({ pages, open, onOpen }: { pages: Place[]; open: boo
               <li key={p.to}>
                 <button
                   type="button"
-                  className={cn(menuItem, 'min-h-8.5 w-full text-left')}
+                  className={cn('min-h-8.5 w-full text-left')}
                   aria-current={i === current}
                   data-highlighted={i === current ? '' : undefined}
                   onMouseMove={() => setAt(i)}
@@ -104,7 +103,7 @@ export function CommandMenu({ pages, open, onOpen }: { pages: Place[]; open: boo
                 </button>
               </li>
             ))}
-            {found.length === 0 ? <li className="px-4 py-8 text-center text-muted">{t('common.noMatch')}</li> : null}
+            {found.length === 0 ? <li className="px-4 py-8 text-center text-muted-foreground">{t('common.noMatch')}</li> : null}
           </ul>
         </Dialog.Popup>
       </Dialog.Portal>

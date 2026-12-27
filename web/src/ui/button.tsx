@@ -1,34 +1,30 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { LoaderCircle } from 'lucide-react'
 import { Link } from 'react-router'
-import { cn } from '../lib/cn'
+import { cn } from '@/lib/cn'
+import { Spinner } from '@/ui/spinner'
 
-const button = cva(
-  'inline-flex items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45',
+const buttonVariants = cva(
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent text-base font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 active:not-aria-haspopup:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'border-transparent bg-accent-solid text-on-accent shadow-card hover:bg-accent-hover hover:no-underline',
-        secondary: 'border-line-strong bg-raised text-fg shadow-card hover:bg-active hover:no-underline',
-        ghost: 'border-transparent text-muted hover:bg-hover hover:text-fg hover:no-underline',
-        danger: 'border-line-strong bg-raised text-bad shadow-card hover:border-bad hover:bg-bad-soft hover:no-underline',
-        link: 'border-0 text-accent hover:underline',
+        primary: 'bg-primary text-primary-foreground shadow-card hover:bg-primary-hover hover:no-underline',
+        secondary: 'border-input bg-popover text-foreground shadow-card hover:bg-secondary hover:no-underline aria-expanded:bg-secondary',
+        ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground hover:no-underline aria-expanded:bg-accent aria-expanded:text-foreground',
+        danger: 'border-input bg-popover text-destructive shadow-card hover:border-destructive/50 hover:bg-bad-soft hover:no-underline',
+        link: 'text-brand underline-offset-4 hover:underline',
       },
-      size: { sm: 'h-6.5 rounded-sm px-2.5 text-xs', md: 'h-7.5 px-3 max-nav:h-9' },
+      size: { sm: 'h-6.5 rounded-sm px-2.5 text-xs', md: 'h-7.5 px-3 max-nav:h-9', 'icon-sm': 'size-6.5 rounded-sm', icon: 'size-7.5 max-nav:size-9' },
       block: { true: 'h-9 w-full', false: '' },
-      iconOnly: { true: 'px-0', false: '' },
     },
-    compoundVariants: [
-      { iconOnly: true, size: 'sm', class: 'w-6.5' },
-      { iconOnly: true, size: 'md', class: 'w-7.5 max-nav:w-9' },
-      { variant: 'link', class: 'h-auto px-0 max-nav:h-auto' },
-    ],
-    defaultVariants: { variant: 'secondary', size: 'md', block: false, iconOnly: false },
+    compoundVariants: [{ variant: 'link', class: 'h-auto px-0 max-nav:h-auto' }],
+    defaultVariants: { variant: 'secondary', size: 'md', block: false },
   },
 )
 
-export type Variant = NonNullable<VariantProps<typeof button>['variant']>
+export type Variant = NonNullable<VariantProps<typeof buttonVariants>['variant']>
 interface Look {
   variant?: Variant
   size?: 'sm' | 'md'
@@ -36,7 +32,7 @@ interface Look {
 }
 
 /** The one button. While loading it cannot be pressed again. */
-export function Button({
+function Button({
   variant,
   size,
   block,
@@ -46,36 +42,52 @@ export function Button({
   className,
   disabled,
   type = 'button',
-  ...rest
-}: Look & ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean; icon?: ReactNode }) {
+  ...props
+}: ButtonPrimitive.Props & Look & { loading?: boolean; icon?: ReactNode; className?: string }) {
   return (
-    <button {...rest} type={type} className={cn(button({ variant, size, block }), className)} disabled={disabled || loading} aria-busy={loading || undefined}>
-      {loading ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : icon}
+    <ButtonPrimitive
+      data-slot="button"
+      {...props}
+      type={type}
+      className={cn(buttonVariants({ variant, size, block }), className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+    >
+      {loading ? <Spinner /> : icon}
       {children}
-    </button>
+    </ButtonPrimitive>
   )
 }
 
 /** A link that looks like a button. */
-export const LinkButton = ({ to, variant, size, icon, children }: Look & { to: string; icon?: ReactNode; children: ReactNode }) => (
-  <Link to={to} className={button({ variant, size })}>
+const LinkButton = ({ to, variant, size, icon, children }: Look & { to: string; icon?: ReactNode; children: ReactNode }) => (
+  <Link to={to} className={buttonVariants({ variant, size })}>
     {icon}
     {children}
   </Link>
 )
 
 /** A button that is only an icon, named for people who cannot see it. */
-export function IconButton({
+function IconButton({
   label,
   icon,
   variant = 'ghost',
   size,
   className,
-  ...rest
-}: Look & ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: ReactNode }) {
+  ...props
+}: ButtonPrimitive.Props & { variant?: Variant; size?: 'sm' | 'md'; label: string; icon: ReactNode; className?: string }) {
   return (
-    <button {...rest} type="button" aria-label={label} title={label} className={cn(button({ variant, size, iconOnly: true }), className)}>
+    <ButtonPrimitive
+      data-slot="button"
+      {...props}
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cn(buttonVariants({ variant, size: size === 'sm' ? 'icon-sm' : 'icon' }), className)}
+    >
       {icon}
-    </button>
+    </ButtonPrimitive>
   )
 }
+
+export { Button, LinkButton, IconButton, buttonVariants }

@@ -18,7 +18,7 @@ function Before({ id }: { id: string }) {
   const query = useList<Change>(['changes'], `/changes?incident_id=${enc(id)}&minutes=60`)
   return (
     <>
-      <p className="p-4 text-xs text-muted">{t('inc.beforeHelp')}</p>
+      <p className="p-4 text-xs text-muted-foreground">{t('inc.beforeHelp')}</p>
       <Loaded query={query} empty={<p className="p-4">{t('empty.earlier')}</p>}>
         {(rows) => <ChangeRows changes={rows} />}
       </Loaded>
@@ -28,7 +28,7 @@ function Before({ id }: { id: string }) {
 
 const Prop = ({ name, children }: { name: string; children: ReactNode }) => (
   <div className="grid min-h-8.5 grid-cols-term items-center">
-    <dt className="text-xs text-muted">{name}</dt>
+    <dt className="text-xs text-muted-foreground">{name}</dt>
     <dd className="min-w-0 wrap-anywhere">{children}</dd>
   </div>
 )
@@ -111,7 +111,7 @@ export function IncidentDetail() {
                           </Button>
                         ) : null}
                       </div>
-                      <div className="text-xs text-muted">
+                      <div className="text-xs text-muted-foreground">
                         {e.severity === 'critical' || e.severity === 'high' ? (
                           <>
                             <Status value={e.severity} prefix="sev" />{' '}
@@ -130,7 +130,7 @@ export function IncidentDetail() {
                 <Before id={id} />
               </Card>
             </div>
-            <dl className="rounded-lg border border-line bg-card p-4 shadow-card max-wide:order-first">
+            <dl className="rounded-lg border border-border bg-card p-4 shadow-card max-wide:order-first">
               <Prop name={t('common.status')}>
                 <Status value={inc.status} />
               </Prop>

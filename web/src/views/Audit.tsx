@@ -69,7 +69,7 @@ export function Audit() {
                   ) : (
                     <div className="min-w-0">
                       <Cut title={a.label} />
-                      <span className="block truncate font-mono text-xs text-muted" title={visible(a.action)}>
+                      <span className="block truncate font-mono text-xs text-muted-foreground" title={visible(a.action)}>
                         {visible(a.action)}
                       </span>
                     </div>

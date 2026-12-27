@@ -26,7 +26,7 @@ function Allowlist() {
   const [note, setNote] = useState('')
   return (
     <Card title={t('ban.allow')} flush>
-      <p className="p-4 text-xs text-muted">{t('ban.allowHelp')}</p>
+      <p className="p-4 text-xs text-muted-foreground">{t('ban.allowHelp')}</p>
       <Loaded query={query}>
         {(saved) => {
           const entries = draft ?? saved
@@ -37,7 +37,7 @@ function Allowlist() {
                   {entries.map((e, i) => (
                     <li key={`${e.cidr}-${i}`} className="flex items-center justify-between gap-2">
                       <span>
-                        <span className="font-mono text-xs">{visible(e.cidr)}</span> <span className="text-xs text-muted">{visible(e.note)}</span>
+                        <span className="font-mono text-xs">{visible(e.cidr)}</span> <span className="text-xs text-muted-foreground">{visible(e.note)}</span>
                       </span>
                       {can ? (
                         <IconButton
@@ -51,10 +51,10 @@ function Allowlist() {
                   ))}
                 </Rows>
               ) : (
-                <p className="p-4 text-xs text-muted">{t('empty.allow')}</p>
+                <p className="p-4 text-xs text-muted-foreground">{t('empty.allow')}</p>
               )}
               {can ? (
-                <div className="flex min-w-0 flex-col gap-3.5 border-t border-line p-4">
+                <div className="flex min-w-0 flex-col gap-3.5 border-t border-border p-4">
                   <form
                     className="flex flex-wrap items-start gap-2"
                     onSubmit={(e) => {
@@ -155,7 +155,7 @@ export function Bans() {
             <span className="font-mono text-xs">{visible(b.cidr)}</span>
           </Cut>
           {b.approved ? (
-            <span className="block truncate text-xs text-muted focus:whitespace-normal" tabIndex={0} title={where(b)}>
+            <span className="block truncate text-xs text-muted-foreground focus:whitespace-normal" tabIndex={0} title={where(b)}>
               {where(b)}
             </span>
           ) : null}

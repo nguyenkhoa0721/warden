@@ -57,7 +57,7 @@ export function CopyBlock({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <div className="flex flex-col items-start gap-2">
-      <pre className="w-full rounded-md border border-line bg-bg px-3.5 py-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap" tabIndex={0}>
+      <pre className="w-full rounded-md border border-border bg-background px-3.5 py-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap" tabIndex={0}>
         {text}
       </pre>
       <Button

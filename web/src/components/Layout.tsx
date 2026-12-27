@@ -79,13 +79,13 @@ function Crumbs({ pathname, titleRef }: { pathname: string; titleRef: (el: HTMLE
   const current = open ? servers.find((s) => enc(s.id) === open[1]) : undefined
   const index = !page || pathname === page[0] || pathname === '/audit' || pathname.startsWith('/settings')
   return (
-    <div className="flex min-w-0 items-center gap-1.5 font-medium text-muted">
+    <div className="flex min-w-0 items-center gap-1.5 font-medium text-muted-foreground">
       {index ? null : (
-        <Link className="text-muted hover:text-fg hover:no-underline" to={page[0]}>
+        <Link className="text-muted-foreground hover:text-foreground hover:no-underline" to={page[0]}>
           {t(page[1])}
         </Link>
       )}
-      <span className="text-fg empty:hidden" ref={titleRef} />
+      <span className="text-foreground empty:hidden" ref={titleRef} />
       {current ? (
         <>
           <ChevronRight size={14} aria-hidden="true" />
@@ -140,12 +140,13 @@ export function Layout({ children }: { children: ReactNode }) {
   const counts: Record<string, number | undefined> = { '/incidents': overview?.open_incidents.length, '/approvals': overview?.pending_proposals }
   const fleet = overview?.servers
   const user = visible(session.user.name)
-  const navItem = 'flex min-h-7.5 items-center gap-2.5 rounded-sm px-2 font-medium text-muted hover:bg-hover hover:text-fg hover:no-underline max-nav:min-h-9'
+  const navItem =
+    'flex min-h-7.5 items-center gap-2.5 rounded-sm px-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground hover:no-underline max-nav:min-h-9'
   const item = ([path, key, Glyph]: Item) => {
     const current = within(path, pathname)
     return (
-      <Link key={path} to={path} className={cn(navItem, current && 'bg-active text-fg')} aria-current={current ? 'page' : undefined}>
-        <Glyph size={15} aria-hidden="true" className={cn(current && 'text-accent')} />
+      <Link key={path} to={path} className={cn(navItem, current && 'bg-secondary text-foreground')} aria-current={current ? 'page' : undefined}>
+        <Glyph size={15} aria-hidden="true" className={cn(current && 'text-brand')} />
         <span className="min-w-0 flex-1">{t(key)}</span>
         {counts[path] ? <Count value={counts[path]} alert={path === '/incidents'} /> : null}
       </Link>
@@ -156,12 +157,12 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="grid h-dvh grid-cols-shell max-nav:block max-nav:h-auto">
-      <a className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-100 focus:rounded-md focus:bg-raised focus:p-2" href="#content">
+      <a className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-100 focus:rounded-md focus:bg-popover focus:p-2" href="#content">
         {t('nav.skip')}
       </a>
       <aside
         className={cn(
-          'flex min-h-0 flex-col gap-3 overflow-y-auto border-r border-line bg-bg p-2.5 max-nav:fixed max-nav:inset-y-0 max-nav:left-0 max-nav:z-40 max-nav:w-66',
+          'flex min-h-0 flex-col gap-3 overflow-y-auto border-r border-border bg-background p-2.5 max-nav:fixed max-nav:inset-y-0 max-nav:left-0 max-nav:z-40 max-nav:w-66',
           !open && 'max-nav:hidden',
         )}
       >
@@ -170,13 +171,13 @@ export function Layout({ children }: { children: ReactNode }) {
           trigger={
             <button
               type="button"
-              className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-hover"
+              className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-accent"
               aria-label={`${t('nav.account')}: ${user}`}
             >
               <Logo size={22} />
               <span className="flex min-w-0 flex-1 flex-col leading-tight">
                 <strong>Warden</strong>
-                <span className="truncate text-xs text-muted">{user}</span>
+                <span className="truncate text-xs text-muted-foreground">{user}</span>
               </span>
               <ChevronsUpDown size={14} aria-hidden="true" className="text-faint" />
             </button>
@@ -190,12 +191,12 @@ export function Layout({ children }: { children: ReactNode }) {
         />
         <button
           type="button"
-          className="flex h-7.5 shrink-0 items-center gap-2 rounded-md border border-line bg-surface px-2 text-muted hover:border-line-strong hover:text-fg max-nav:h-9"
+          className="flex h-7.5 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2 text-muted-foreground hover:border-input hover:text-foreground max-nav:h-9"
           onClick={() => setSearch(true)}
         >
           <Search size={14} aria-hidden="true" />
           <span className="flex-1 text-left">{t('nav.search')}</span>
-          <kbd className="rounded-sm border border-line-strong px-1.5 font-sans text-2xs text-faint">⌘K</kbd>
+          <kbd className="rounded-sm border border-input px-1.5 font-sans text-2xs text-faint">⌘K</kbd>
         </button>
         <nav aria-label={t('nav.main')}>
           {NAV.map(([group, items]) => (
@@ -205,7 +206,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="mt-auto flex flex-col gap-px border-t border-line pt-2.5">
+        <div className="mt-auto flex flex-col gap-px border-t border-border pt-2.5">
           {item(SETTINGS)}
           {fleet?.total ? (
             <Link to="/servers" className={navItem}>
@@ -219,7 +220,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <button type="button" tabIndex={-1} aria-label={t('common.close')} className="fixed inset-0 z-30 bg-scrim nav:hidden" onClick={() => setOpen(false)} />
       ) : null}
       <div className="flex min-w-0 flex-col overflow-y-auto bg-surface max-nav:min-h-screen max-nav:overflow-visible" ref={main}>
-        <header className="sticky top-0 z-20 flex min-h-13 shrink-0 items-center gap-2 border-b border-line bg-surface/90 px-6 py-2 backdrop-blur-md max-nav:flex-wrap max-nav:px-3">
+        <header className="sticky top-0 z-20 flex min-h-13 shrink-0 items-center gap-2 border-b border-border bg-surface/90 px-6 py-2 backdrop-blur-md max-nav:flex-wrap max-nav:px-3">
           <IconButton className="nav:hidden" label={t('nav.menu')} icon={<MenuIcon size={18} />} aria-expanded={open} onClick={() => setOpen(!open)} />
           <Crumbs pathname={pathname} titleRef={setTitle} />
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2" ref={setActions} />

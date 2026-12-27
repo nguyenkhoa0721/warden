@@ -152,9 +152,11 @@ function Rules({ firewall }: { firewall: Data }) {
         <span className="flex items-center gap-2">
           <Cut title={visible(r.name)} />
           {r.locked ? (
-            <Badge>
-              <Lock size={11} aria-hidden="true" /> {t('fw.locked')}
-            </Badge>
+            // The icon alone: with the word beside it the rule's name had no room.
+            <span className="shrink-0 text-muted-foreground" title={t('fw.locked')}>
+              <Lock size={13} aria-hidden="true" />
+              <span className="sr-only">{t('fw.locked')}</span>
+            </span>
           ) : null}
         </span>
       ),
@@ -229,7 +231,7 @@ function Rules({ firewall }: { firewall: Data }) {
     <div className="flex flex-col gap-5">
       <div>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted">{t('fw.restBlocked')}</span>
+          <span className="text-xs text-muted-foreground">{t('fw.restBlocked')}</span>
           {can ? (
             <span className="ml-auto flex flex-wrap items-center gap-2">
               <Menu
@@ -293,7 +295,11 @@ function Rules({ firewall }: { firewall: Data }) {
               <>
                 <Warnings warnings={preview.data.warnings ?? []} />
                 {preview.data.observed?.length ? <Observed observed={preview.data.observed} /> : null}
-                {preview.data.changes?.length ? <Changes changes={preview.data.changes} /> : <p className="text-xs text-muted">{t('approval.noChanges')}</p>}
+                {preview.data.changes?.length ? (
+                  <Changes changes={preview.data.changes} />
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t('approval.noChanges')}</p>
+                )}
                 <Card title={t('fw.wouldBlock')} flush>
                   {preview.data.would_block?.length ? (
                     <Rows>
@@ -305,7 +311,7 @@ function Rules({ firewall }: { firewall: Data }) {
                       ))}
                     </Rows>
                   ) : (
-                    <p className="p-4 text-xs text-muted">{t('fw.noneBlocked')}</p>
+                    <p className="p-4 text-xs text-muted-foreground">{t('fw.noneBlocked')}</p>
                   )}
                 </Card>
                 <div>
@@ -324,7 +330,7 @@ function Rules({ firewall }: { firewall: Data }) {
       ) : null}
       {draft ? (
         <div
-          className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-accent-solid bg-raised py-2.5 pr-3 pl-4 shadow-pop"
+          className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-primary bg-popover py-2.5 pr-3 pl-4 shadow-pop"
           role="status"
         >
           <strong className="flex-1 font-medium">{t('fw.draft')}</strong>
@@ -377,7 +383,7 @@ function Suggestions({ firewall }: { firewall: Data }) {
                       </span>
                     </strong>
                   </div>
-                  <div className="text-xs text-muted">
+                  <div className="text-xs text-muted-foreground">
                     {t('fw.evidence')}: <bdi>{visible(s.evidence)}</bdi> · {t('fw.connections')}: {s.connections} · <Time at={s.last_seen_at} />
                   </div>
                   {can ? (
@@ -428,7 +434,7 @@ function Attempts() {
                 <OperationState status={a.status} firewall />
                 <span>{visible(a.summary)}</span>
               </div>
-              <div className="text-xs text-muted">
+              <div className="text-xs text-muted-foreground">
                 {visible(a.actor)} · <Time at={a.created_at} />
                 {a.undone_by ? <> · {t('fw.undoneBy', { who: visible(a.undone_by) })}</> : null}
               </div>

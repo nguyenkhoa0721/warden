@@ -15,8 +15,8 @@ import { Button } from '../ui/button'
 type Begin = { assertion_options?: unknown; creation_options?: unknown }
 
 const Shell = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="grid min-h-screen place-items-center bg-bg bg-dots p-4">
-    <main className="flex w-full max-w-95 flex-col gap-3.5 rounded-xl border border-line-strong bg-card p-8 shadow-pop">
+  <div className="grid min-h-screen place-items-center bg-background bg-dots p-4">
+    <main className="flex w-full max-w-95 flex-col gap-3.5 rounded-xl border border-input bg-card p-8 shadow-pop">
       <Logo size={56} />
       <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
       {children}

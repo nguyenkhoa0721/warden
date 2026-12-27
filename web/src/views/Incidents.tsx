@@ -39,7 +39,7 @@ export function Incidents() {
       rowHeader: true,
       ...long,
       renderCell: (i) => (
-        <Link className="block truncate text-fg" to={`/incidents/${enc(i.id)}`} title={visible(i.title)}>
+        <Link className="block truncate text-foreground" to={`/incidents/${enc(i.id)}`} title={visible(i.title)}>
           {shortenPaths(visible(i.title))}
         </Link>
       ),

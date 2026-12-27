@@ -23,9 +23,9 @@ function Stat({ to, label, value, tone }: { to: string; label: string; value: Re
   return (
     <Link
       to={to}
-      className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-line bg-card px-4 py-3.5 text-fg shadow-card transition-colors hover:border-line-strong hover:no-underline"
+      className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-4 py-3.5 text-foreground shadow-card transition-colors hover:border-input hover:no-underline"
     >
-      <span className="text-xs font-medium text-muted">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span className={cn('text-2xl leading-tight font-semibold tracking-tight tabular-nums', tone && toneText[tone])}>{value}</span>
     </Link>
   )
@@ -34,13 +34,13 @@ function Stat({ to, label, value, tone }: { to: string; label: string; value: Re
 const SeeAll = ({ to, of }: { to: string; of: string }) => {
   const t = useT()
   return (
-    <Link className="text-xs text-muted" to={to} aria-label={`${t('ov.seeAll')}: ${of}`}>
+    <Link className="text-xs text-muted-foreground" to={to} aria-label={`${t('ov.seeAll')}: ${of}`}>
       {t('ov.seeAll')}
     </Link>
   )
 }
 
-const itemLink = 'font-medium text-fg hover:text-accent'
+const itemLink = 'font-medium text-foreground hover:text-brand'
 
 const Item = ({ icon, tone, end, children }: { icon: ReactNode; tone: Tone; end?: ReactNode; children: ReactNode }) => (
   <li className="flex items-start gap-2.5">
@@ -78,7 +78,7 @@ function Attention({ d }: { d: Data }) {
               <Link className={itemLink} to={`/incidents/${enc(i.id)}`} title={visible(i.title)}>
                 {shortenPaths(visible(i.title))}
               </Link>
-              <div className="text-xs text-muted">
+              <div className="text-xs text-muted-foreground">
                 {visible(i.server_name)} · <Time at={i.opened_at} />
               </div>
             </Item>
@@ -122,14 +122,14 @@ function Recent() {
           {query.data.slice(0, 7).map((c) => (
             <Moment key={c.id}>
               <div>{shortenPaths(visible(c.title, 160))}</div>
-              <div className="text-xs text-muted">
+              <div className="text-xs text-muted-foreground">
                 {visible(c.server_name)} · <Time at={c.at} />
               </div>
             </Moment>
           ))}
         </Timeline>
       ) : (
-        <p className="p-4 text-xs text-muted">{t('ov.noChanges')}</p>
+        <p className="p-4 text-xs text-muted-foreground">{t('ov.noChanges')}</p>
       )}
     </Card>
   )
@@ -179,7 +179,7 @@ function FleetCard({ servers, incidents }: { servers: Server[]; incidents: Incid
             <li key={s.id}>
               <Link
                 to={`/servers/${enc(s.id)}`}
-                className="grid grid-cols-fleet items-center gap-5 px-4 py-2.5 text-fg hover:bg-hover hover:no-underline max-nav:grid-cols-3 max-nav:gap-x-3 max-nav:gap-y-2"
+                className="grid grid-cols-fleet items-center gap-5 px-4 py-2.5 text-foreground hover:bg-accent hover:no-underline max-nav:grid-cols-3 max-nav:gap-x-3 max-nav:gap-y-2"
               >
                 <span className="flex min-w-0 flex-col max-nav:col-span-full">
                   <strong className="truncate font-medium">{visible(s.name)}</strong>
@@ -229,7 +229,7 @@ function Fleet({ d }: { d: Data }) {
                     ? t('ov.allGood')
                     : t('ov.noneYet')}
             </h2>
-            <p className="text-xs text-muted">{t('ov.sub', { online: d.servers.online, total: d.servers.total })}</p>
+            <p className="text-xs text-muted-foreground">{t('ov.sub', { online: d.servers.online, total: d.servers.total })}</p>
           </div>
         </div>
         <div className="grid grid-cols-4 gap-3 max-wide:grid-cols-2">

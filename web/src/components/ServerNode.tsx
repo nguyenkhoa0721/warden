@@ -84,13 +84,15 @@ export function Meter({
   const width = shown ? Math.min(100, Math.max(0, value)) : 0
   const card = look === 'card'
   return (
-    <span className={cn('flex min-w-14 flex-col gap-1.5', look === 'table' && 'w-21', card && 'gap-2.5 rounded-lg border border-line bg-card px-4 py-3.5')}>
-      <span className={cn('flex justify-between gap-1 tabular-nums', card ? 'items-baseline text-xs font-medium text-muted' : 'text-2xs text-faint')}>
+    <span className={cn('flex min-w-14 flex-col gap-1.5', look === 'table' && 'w-21', card && 'gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5')}>
+      <span
+        className={cn('flex justify-between gap-1 tabular-nums', card ? 'items-baseline text-xs font-medium text-muted-foreground' : 'text-2xs text-faint')}
+      >
         {label ? <span>{label}</span> : null}
-        <strong className={cn('ml-auto font-semibold text-fg', card && 'text-xl tracking-tight')}>{shown ? percent(value) : '–'}</strong>
+        <strong className={cn('ml-auto font-semibold text-foreground', card && 'text-xl tracking-tight')}>{shown ? percent(value) : '–'}</strong>
       </span>
       {/* An SVG takes the length as an attribute, so no inline style is needed. */}
-      <svg className={cn('w-full overflow-hidden rounded-full bg-active', card ? 'h-1.5' : 'h-1')} aria-hidden="true">
+      <svg className={cn('w-full overflow-hidden rounded-full bg-secondary', card ? 'h-1.5' : 'h-1')} aria-hidden="true">
         <rect className={fill[shown ? loadTone(kind, value) : 'idle']} width={`${width}%`} height="100%" />
       </svg>
     </span>
@@ -139,7 +141,7 @@ export function ServerNode({
     <Link
       to={`/servers/${enc(server.id)}`}
       className={cn(
-        'relative flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-line-strong bg-card p-3.5 text-fg shadow-card transition hover:-translate-y-px hover:border-accent hover:no-underline',
+        'relative flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-input bg-card p-3.5 text-foreground shadow-card transition hover:-translate-y-px hover:border-brand hover:no-underline',
         fixed && 'h-39',
         h.tone === 'bad' && 'border-bad/55',
         h.tone === 'warn' && 'border-warn/45',
@@ -157,7 +159,9 @@ export function ServerNode({
           <strong className="truncate font-semibold" title={visible(server.name)}>
             {visible(server.name)}
           </strong>
-          <span className="truncate text-xs text-muted">{[...tags, visible(server.public_ips[0] ?? server.private_ips[0] ?? server.os, 64)].join(' · ')}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {[...tags, visible(server.public_ips[0] ?? server.private_ips[0] ?? server.os, 64)].join(' · ')}
+          </span>
         </span>
       </span>
       <Meters server={server} />

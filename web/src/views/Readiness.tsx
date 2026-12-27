@@ -72,7 +72,7 @@ function Probes() {
       renderCell: (p) => (
         <div className="min-w-0">
           {visible(p.name)}
-          <div className="truncate text-xs text-muted" title={visible(p.address)}>
+          <div className="truncate text-xs text-muted-foreground" title={visible(p.address)}>
             {p.kind.toUpperCase()} · <bdi className="font-mono">{visible(p.address, 200)}</bdi>
           </div>
         </div>
@@ -181,7 +181,7 @@ function Alerts() {
       title={t('rdy.alerts')}
       flush
       actions={
-        <Link className="text-xs text-muted" to="/settings/alerts">
+        <Link className="text-xs text-muted-foreground" to="/settings/alerts">
           {t('nav.settings')}
         </Link>
       }
@@ -189,7 +189,7 @@ function Alerts() {
       <Loaded query={query}>
         {(rows) =>
           rows.length === 0 ? (
-            <p className="p-4 text-xs text-muted">{t('rdy.noChannels')}</p>
+            <p className="p-4 text-xs text-muted-foreground">{t('rdy.noChannels')}</p>
           ) : (
             <Rows>
               {rows.map((c) => (
@@ -198,7 +198,7 @@ function Alerts() {
                     <strong>{visible(c.channel)}</strong>
                     <Badge tone={c.ok ? 'ok' : 'bad'}>{c.ok ? t('rdy.channelOk') : t('rdy.channelFailed')}</Badge>
                   </div>
-                  <div className="text-xs text-muted">
+                  <div className="text-xs text-muted-foreground">
                     {c.last_sent_at ? (
                       <>
                         {t('rdy.lastSent')}: <Time at={c.last_sent_at} />
@@ -238,7 +238,7 @@ function DefenceMode() {
   const unavailable = query.error instanceof ApiError && query.error.code === 'unavailable'
   return (
     <Card title={t('rdy.defence')}>
-      <p className="mb-4 text-xs text-muted">{t('rdy.defenceHelp')}</p>
+      <p className="mb-4 text-xs text-muted-foreground">{t('rdy.defenceHelp')}</p>
       {unavailable ? (
         <p>
           {t('rdy.defenceMissing')} <Link to="/settings/integrations">{t('set.integrations')}</Link>
@@ -253,7 +253,7 @@ function DefenceMode() {
                   {d.active ? t('common.on') : t('common.off')}
                 </Badge>
                 {d.active && until ? <span role="timer">{t('rdy.remaining', { t: countdown(Date.parse(until) - now) })}</span> : null}
-                <span className="text-xs text-muted">{visible((d.zones ?? []).join(', '))}</span>
+                <span className="text-xs text-muted-foreground">{visible((d.zones ?? []).join(', '))}</span>
               </div>
               {can ? (
                 d.active ? (
@@ -337,7 +337,7 @@ export function Readiness() {
                           </div>
                           <div>{visible(i.detail)}</div>
                           {i.fix ? (
-                            <div className="text-xs text-muted">
+                            <div className="text-xs text-muted-foreground">
                               {t('rdy.fix')}: {visible(i.fix)}
                             </div>
                           ) : null}
@@ -364,7 +364,7 @@ export function Readiness() {
                   })}
                 </Rows>
               ) : (
-                <p className="flex items-center gap-1.5 rounded-lg border border-line bg-card p-4 text-ok shadow-card">
+                <p className="flex items-center gap-1.5 rounded-lg border border-border bg-card p-4 text-ok shadow-card">
                   <CircleCheck size={15} aria-hidden="true" />
                   {t('empty.readiness')}
                 </p>
@@ -378,12 +378,12 @@ export function Readiness() {
             {(d) => (
               <Card title={t('rdy.hub')} flush>
                 <HubState hub={d.hub} />
-                <div className="flex min-w-0 flex-col gap-3.5 border-t border-line p-4">
+                <div className="flex min-w-0 flex-col gap-3.5 border-t border-border p-4">
                   {d.hub.replication_configured ? null : <Callout title={t('rdy.noReplication')}>{t('rdy.noReplicationHelp')}</Callout>}
                   {d.hub.peer_configured ? null : <Callout title={t('rdy.noPeer')}>{t('rdy.noPeerHelp')}</Callout>}
                   {d.hub.peer_configured && owner ? (
                     <>
-                      <p className="text-xs text-muted">{t('rdy.trustHelp')}</p>
+                      <p className="text-xs text-muted-foreground">{t('rdy.trustHelp')}</p>
                       <div>
                         <Button onClick={() => approve({ action: 'hub.trust_standby', params: {}, note: t('rdy.trustHelp') })}>{t('rdy.trust')}</Button>
                       </div>

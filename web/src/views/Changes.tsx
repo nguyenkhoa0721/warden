@@ -34,11 +34,11 @@ export function ChangeRows({ changes }: { changes: Change[] }) {
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="font-semibold">{visible(c.title)}</strong>
-                <span className="ml-auto text-xs text-muted">
+                <span className="ml-auto text-xs text-muted-foreground">
                   <Time at={c.at} />
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>{c.server_id ? <Link to={`/servers/${enc(c.server_id)}`}>{visible(c.server_name)}</Link> : visible(c.server_name)}</span>
                 <span className="font-mono">{visible(c.kind)}</span>
                 {c.actor ? <span>{visible(c.actor)}</span> : null}
@@ -86,10 +86,10 @@ export function Changes() {
       </div>
       <Loaded query={query} empty={<Empty text={t('empty.changes')} />}>
         {(rows) => (
-          <div className="overflow-hidden rounded-lg border border-line bg-card shadow-card">
+          <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
             <ChangeRows changes={rows.slice(0, shown)} />
             {rows.length > shown || query.hasNextPage ? (
-              <div className="flex justify-end border-t border-line px-4 py-2">
+              <div className="flex justify-end border-t border-border px-4 py-2">
                 <Button
                   size="sm"
                   variant="ghost"

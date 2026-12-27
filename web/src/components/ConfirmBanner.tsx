@@ -24,7 +24,7 @@ function stored(): Operation[] {
   }
 }
 
-const banner = 'sticky top-16 z-15 mb-4 flex flex-col gap-2.5 rounded-lg border border-warn bg-raised p-4 shadow-pop'
+const banner = 'sticky top-16 z-15 mb-4 flex flex-col gap-2.5 rounded-lg border border-warn bg-popover p-4 shadow-pop'
 
 function Watch({ listed, onDone }: { listed: Operation; onDone: (id: string) => void }) {
   const t = useT()

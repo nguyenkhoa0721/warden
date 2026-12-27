@@ -98,10 +98,10 @@ it('says when connecting is slow, and when the session closes', async () => {
 
 it('repaints when the theme changes', async () => {
   const root = document.documentElement
-  root.style.setProperty('--color-bg', '#ffffff')
+  root.style.setProperty('--color-background', '#ffffff')
   await open()
   expect(xterm.options.theme?.background).toBe('rgb(255, 255, 255)')
-  root.style.setProperty('--color-bg', '#0d1117')
+  root.style.setProperty('--color-background', '#0d1117')
   await act(async () => {
     root.dataset.colorMode = 'dark'
   })

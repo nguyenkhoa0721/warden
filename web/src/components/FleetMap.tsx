@@ -48,7 +48,7 @@ export function FleetMap({ servers, edges, incidents }: { servers: Server[]; edg
                   className={cn(
                     'fill-none stroke-faint stroke-1',
                     e.path === 'wireguard' && 'wire-dashed',
-                    lit && 'stroke-accent stroke-2',
+                    lit && 'stroke-brand stroke-2',
                     down && 'stroke-bad',
                   )}
                 />
@@ -67,7 +67,7 @@ export function FleetMap({ servers, edges, incidents }: { servers: Server[]; edg
         </div>
       )}
       {fit > 1 && edges.length ? (
-        <p className="mt-10 flex flex-wrap justify-center gap-4 text-xs text-muted">
+        <p className="mt-10 flex flex-wrap justify-center gap-4 text-xs text-muted-foreground">
           <Key>{t('map.ip')}</Key>
           <Key look="border-dashed">WireGuard</Key>
           <Key look="border-bad">{t('map.down')}</Key>

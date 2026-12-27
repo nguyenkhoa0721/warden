@@ -20,11 +20,11 @@ export const Rows = ({
 }) => (
   <ul
     className={cn(
-      'divide-y divide-line *:wrap-anywhere',
+      'divide-y divide-border *:wrap-anywhere',
       !bare && '*:px-4 *:py-3',
       tight && '*:py-2',
-      ruled && 'border-t border-line',
-      boxed && 'overflow-hidden rounded-lg border border-line bg-card shadow-card',
+      ruled && 'border-t border-border',
+      boxed && 'overflow-hidden rounded-lg border border-border bg-card shadow-card',
     )}
   >
     {children}
@@ -36,7 +36,7 @@ export const Facts = ({ children }: { children: ReactNode }) => <Rows tight>{chi
 
 export const Fact = ({ name, children }: { name: ReactNode; children: ReactNode }) => (
   <li className="flex items-baseline justify-between gap-4">
-    <span className="text-muted">{name}</span>
+    <span className="text-muted-foreground">{name}</span>
     {children}
   </li>
 )
@@ -49,7 +49,7 @@ const dot = { bad: 'before:bg-bad before:ring-3 before:ring-bad-soft', warn: 'be
 export const Moment = ({ tone = 'idle', children }: { tone?: keyof typeof dot; children: ReactNode }) => (
   <li
     className={cn(
-      'relative pb-3.5 pl-4.5 wrap-anywhere before:absolute before:top-1.5 before:left-0 before:size-1.75 before:rounded-full after:absolute after:top-4.25 after:bottom-0.5 after:left-0.75 after:w-px after:bg-line-strong last:pb-0 last:after:hidden',
+      'relative pb-3.5 pl-4.5 wrap-anywhere before:absolute before:top-1.5 before:left-0 before:size-1.75 before:rounded-full after:absolute after:top-4.25 after:bottom-0.5 after:left-0.75 after:w-px after:bg-input last:pb-0 last:after:hidden',
       dot[tone],
     )}
   >

@@ -49,10 +49,10 @@ export function Servers() {
       ...long,
       renderCell: (s) => (
         <div className="min-w-0">
-          <Link to={`/servers/${enc(s.id)}`} className="block truncate text-fg" title={visible(s.name)}>
+          <Link to={`/servers/${enc(s.id)}`} className="block truncate text-foreground" title={visible(s.name)}>
             {visible(s.name)}
           </Link>
-          <span className="block truncate font-mono text-xs text-muted">{visible([...s.public_ips, ...s.private_ips].join(', ') || s.os, 500)}</span>
+          <span className="block truncate font-mono text-xs text-muted-foreground">{visible([...s.public_ips, ...s.private_ips].join(', ') || s.os, 500)}</span>
         </div>
       ),
     },
