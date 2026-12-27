@@ -1,0 +1,7 @@
+# Managed by Warden. TLS for the UI; agents connect to the hub directly. The hub
+# serves /install.sh and /release/ itself.
+@DOMAIN@ {
+	@TLS@
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8480
+}

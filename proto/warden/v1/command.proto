@@ -1,0 +1,330 @@
+syntax = "proto3";
+
+// Everything a hub can ask an agent to do. There is deliberately no command
+// that runs a shell or reads an arbitrary file: adding one breaks the security
+// model described in SPEC.md section 4.
+package warden.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "warden/gen/warden/v1;wardenv1";
+
+enum CommandClass {
+  COMMAND_CLASS_UNSPECIFIED = 0;
+  // Signed by the hub on its own. Agents apply their own limits.
+  COMMAND_CLASS_AUTOMATIC = 1;
+  // Signed by warden-signer after it has checked a passkey itself.
+  COMMAND_CLASS_APPROVED = 2;
+}
+
+message SignedCommand {
+  bytes payload = 1; // a serialized Command; these exact bytes are signed
+  string key_id = 2;
+  bytes signature = 3; // Ed25519 over a domain-separated digest
+}
+
+message Command {
+  string id = 1;
+  string server_id = 2;
+  google.protobuf.Timestamp issued_at = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  uint64 sequence = 5; // strictly increasing per server and key
+  uint64 term = 6; // leadership term; lower than the agent's is refused
+  string reason = 7;
+
+  oneof body {
+    // Class AUTOMATIC
+    SyncBans sync_bans = 20;
+    FreezeWorkload freeze_workload = 21;
+    TestPath test_path = 22;
+    CollectSnapshot collect_snapshot = 23;
+    RunCheck run_check = 24;
+    ConfirmFirewall confirm_firewall = 26;
+    RollbackFirewall rollback_firewall = 27;
+
+    // Class APPROVED
+    ApplyFirewall apply_firewall = 40;
+    SyncAllowlist sync_allowlist = 41;
+    SyncMesh sync_mesh = 42;
+    SetRelayRole set_relay_role = 43;
+    UnfreezeWorkload unfreeze_workload = 44;
+    KillProcess kill_process = 45;
+    RestartUnit restart_unit = 46;
+    UpdateAgent update_agent = 47;
+    OpenSshTunnel open_ssh_tunnel = 48;
+    IsolateServer isolate_server = 49;
+    ReleaseIsolation release_isolation = 50;
+    SetTraps set_traps = 51;
+    AssumeLeadership assume_leadership = 52;
+    UpdateTrust update_trust = 53;
+    ReleaseIsolatedPeer release_isolated_peer = 54;
+    BlockIsolatedPeer block_isolated_peer = 55;
+    SetAppSec set_app_sec = 56;
+  }
+}
+
+enum Protocol {
+  PROTOCOL_UNSPECIFIED = 0;
+  PROTOCOL_TCP = 1;
+  PROTOCOL_UDP = 2;
+}
+
+enum PathKind {
+  PATH_KIND_UNSPECIFIED = 0;
+  PATH_KIND_IP = 1;
+  PATH_KIND_WIREGUARD = 2;
+}
+
+enum FirewallMode {
+  FIREWALL_MODE_UNSPECIFIED = 0;
+  FIREWALL_MODE_OBSERVE = 1; // record traffic, drop nothing
+  FIREWALL_MODE_ENFORCE = 2;
+}
+
+// The whole desired state for one server. Never a diff.
+message FirewallSpec {
+  uint64 revision = 1;
+  FirewallMode mode = 2;
+  repeated FirewallRule rules = 3;
+  ProtectedAccess protected = 4;
+  uint32 wireguard_port = 5; // 0 when this server has no WireGuard rule
+  uint32 relay_port = 6; // UDP; 0 when this server is not a relay
+}
+
+message FirewallRule {
+  string id = 1;
+  PathKind path = 2;
+  Protocol protocol = 3;
+  repeated PortRange ports = 4;
+  repeated string source_cidrs = 5; // must not be empty; "0.0.0.0/0" is explicit
+}
+
+message PortRange {
+  uint32 first = 1;
+  uint32 last = 2;
+}
+
+// Access an agent refuses to lose, whatever the rules say.
+message ProtectedAccess {
+  repeated string hub_cidrs = 1;
+  repeated string admin_cidrs = 2;
+  repeated string coolify_cidrs = 3;
+  uint32 ssh_port = 4;
+  // The other servers' addresses. They can never be banned, but this opens
+  // nothing: only a rule does.
+  repeated string server_cidrs = 5;
+}
+
+message ApplyFirewall {
+  FirewallSpec spec = 1;
+  google.protobuf.Duration confirm_within = 2; // rolled back when it runs out
+}
+
+message ConfirmFirewall {
+  uint64 revision = 1;
+}
+
+message RollbackFirewall {
+  uint64 revision = 1;
+}
+
+message Ban {
+  string cidr = 1;
+  google.protobuf.Timestamp expires_at = 2; // at most 7 days ahead
+  string reason = 3;
+  string origin = 4; // "crowdsec", "community", "manual", "ai:<client>"
+}
+
+message SyncBans {
+  repeated Ban add = 1;
+  repeated string remove_cidrs = 2;
+  bool replace_all = 3;
+}
+
+message SyncAllowlist {
+  repeated string cidrs = 1;
+}
+
+message SyncMesh {
+  string address = 1; // this server's mesh IP with prefix; empty removes it
+  uint32 listen_port = 2;
+  repeated MeshPeer peers = 3;
+}
+
+message MeshPeer {
+  string server_id = 1;
+  string public_key = 2;
+  string allowed_ip = 3; // exactly one host address
+  string endpoint = 4; // host:port; empty when the peer is behind NAT
+  repeated MeshRelay relays = 5; // approved order
+  bool direct_only = 6;
+}
+
+message MeshRelay {
+  string server_id = 1;
+  string endpoint = 2; // host:port
+}
+
+message SetRelayRole {
+  bool enabled = 1;
+  uint32 listen_port = 2;
+  uint64 max_bits_per_second = 3;
+  repeated RelayPair pairs = 4;
+}
+
+message RelayPair {
+  string public_key_a = 1;
+  string public_key_b = 2;
+}
+
+message WorkloadRef {
+  oneof target {
+    string container_id = 1;
+    string systemd_unit = 2;
+    ProcessRef process = 3;
+  }
+}
+
+// Start time guards against acting on a recycled PID.
+message ProcessRef {
+  uint32 pid = 1;
+  uint64 start_time_ticks = 2;
+}
+
+message FreezeWorkload {
+  WorkloadRef workload = 1;
+  string incident_id = 2;
+}
+
+message UnfreezeWorkload {
+  WorkloadRef workload = 1;
+}
+
+message KillProcess {
+  ProcessRef process = 1;
+}
+
+message RestartUnit {
+  string unit = 1; // must be on the agent's own allowlist
+}
+
+message TestPath {
+  string peer_server_id = 1;
+  string address = 2;
+  uint32 port = 3;
+  bool measure_throughput = 4; // at most 10 seconds
+}
+
+message CollectSnapshot {}
+
+message RunCheck {
+  string check = 1; // a built-in name, see internal/agent/check
+}
+
+message UpdateAgent {
+  string version = 1;
+  string url = 2;
+  bytes sha256 = 3;
+  bytes release_signature = 4; // by the offline release key
+}
+
+message OpenSshTunnel {
+  string tunnel_id = 1;
+  string user = 2; // the login the certificate is for; its principals file must exist
+}
+
+message IsolateServer {
+  repeated string keep_hub_cidrs = 1;
+  uint32 hub_port = 2;
+  repeated string keep_admin_cidrs = 3;
+  uint32 ssh_port = 4;
+}
+
+message ReleaseIsolation {}
+
+// Sent to every other server when one is isolated.
+message BlockIsolatedPeer {
+  string server_id = 1;
+  repeated string cidrs = 2;
+}
+
+message ReleaseIsolatedPeer {
+  string server_id = 1;
+}
+
+message SetTraps {
+  repeated Trap traps = 1; // full desired set
+}
+
+message Trap {
+  string id = 1;
+  oneof kind {
+    TrapFile file = 2;
+    TrapSshKey ssh_key = 3;
+    TrapUser user = 4;
+    TrapPort port = 5;
+  }
+  repeated string ignored_executables = 6;
+}
+
+message TrapFile {
+  string path = 1;
+  bytes content = 2;
+}
+
+message TrapSshKey {
+  string path = 1;
+  bytes private_key_pem = 2; // authorized nowhere
+  string fingerprint = 3;
+}
+
+message TrapUser {
+  string name = 1;
+}
+
+message TrapPort {
+  uint32 port = 1; // listens on the mesh address only
+}
+
+message AssumeLeadership {
+  uint64 term = 1;
+  string hub_id = 2;
+}
+
+message UpdateTrust {
+  repeated string revoked_key_ids = 1;
+  repeated TrustedHub add_hubs = 2;
+}
+
+// TrustedHub is another hub, usually a standby, that an agent may connect to.
+message TrustedHub {
+  string url = 1;
+  repeated string addresses = 2; // IPs, so that isolation works without DNS
+  bytes ca_der = 3;
+  TrustBundle trust = 4; // its command keys and SSH CA, added to those the agent has
+}
+
+// Public keys the agent accepts commands from. Pinned at enrollment.
+message TrustBundle {
+  repeated TrustedKey keys = 1;
+  repeated string ssh_ca_authorized_keys = 2;
+}
+
+message TrustedKey {
+  string key_id = 1;
+  bytes ed25519_public_key = 2;
+  CommandClass max_class = 3; // the most powerful class this key may sign
+}
+
+// SetAppSec switches web request filtering by CrowdSec AppSec on this server.
+message SetAppSec {
+  AppSecMode mode = 1;
+}
+
+enum AppSecMode {
+  APP_SEC_MODE_UNSPECIFIED = 0;
+  APP_SEC_MODE_OFF = 1;
+  APP_SEC_MODE_LOG = 2; // report what would be blocked, let it through
+  APP_SEC_MODE_BLOCK = 3;
+}

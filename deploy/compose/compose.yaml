@@ -1,0 +1,91 @@
+# The hub without the installer. See docs/install.md. The binaries come from a
+# signed release that you verified with "release verify".
+services:
+  signer:
+    build:
+      context: ${RELEASE_DIR:?}
+      dockerfile: ${COMPOSE_SOURCE:?}/Dockerfile
+    image: warden-local
+    user: "991:990"
+    command: ["/usr/local/bin/warden-signer", "serve", "--credential", "/run/keys/master-key",
+      "--state", "/var/lib/warden-signer", "--rp-id", "${WARDEN_RP_ID:?}", "--origin", "https://${WARDEN_DOMAIN:?}",
+      "--socket-group", "warden-sock", "--allow-user", "990"]
+    network_mode: none
+    volumes:
+      - signer-state:/var/lib/warden-signer
+      - signer-socket:/run/warden-signer
+      - ./keys/signer-master-key:/run/keys/master-key:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  hub:
+    image: warden-local
+    depends_on: [signer]
+    user: "990:989"
+    group_add: ["990"]
+    command: ["/usr/local/bin/warden-hub", "serve"]
+    environment:
+      CREDENTIALS_DIRECTORY: /run/keys
+      WARDEN_PUBLIC_URL: https://${WARDEN_DOMAIN:?}
+      WARDEN_RP_ID: ${WARDEN_RP_ID:?}
+      # Plain HTTP on the private network only: Caddy and the hub are alone on it.
+      WARDEN_HTTP_LISTEN: 172.29.250.2:8480
+      # Exactly Caddy, so that login limits are per browser.
+      WARDEN_TRUSTED_PROXY: 172.29.250.3
+      WARDEN_AGENT_LISTEN: ":8443"
+      WARDEN_ENROLL_LISTEN: ":8444"
+      # The agents' ports are published directly, not through a proxy.
+      WARDEN_AGENTS_BEHIND_PROXY: "false"
+      WARDEN_ADMIN_CIDRS: ${WARDEN_ADMIN_CIDRS:-}
+      WARDEN_STATE_DIR: /var/lib/warden-hub
+      WARDEN_SIGNER_SOCKET: /run/warden-signer/signer.sock
+    # IPv4 only. Over IPv6 Docker's userland proxy would reach the IPv4 network
+    # with the gateway's address in place of the agent's.
+    ports: ["0.0.0.0:8443:8443", "0.0.0.0:8444:8444"]
+    networks:
+      front:
+        ipv4_address: 172.29.250.2
+      agents:
+    volumes:
+      - hub-state:/var/lib/warden-hub
+      - signer-socket:/run/warden-signer
+      - ./keys/hub-master-key:/run/keys/master-key:ro
+      - ${RELEASE_DIR:?}:/usr/local/share/warden/release:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    depends_on: [hub]
+    ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]
+    networks:
+      front:
+        ipv4_address: 172.29.250.3
+      web:
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    environment:
+      WARDEN_DOMAIN: ${WARDEN_DOMAIN:?}
+    restart: unless-stopped
+
+networks:
+  # Between Caddy and the hub, with nobody else and no way out.
+  front:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.250.0/29
+  agents:
+  web:
+
+volumes:
+  signer-state:
+  signer-socket:
+  hub-state:
+  caddy-data:

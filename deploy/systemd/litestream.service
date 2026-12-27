@@ -1,0 +1,49 @@
+# Replicates core.db to S3. The hub reads the same configuration file.
+[Unit]
+Description=Litestream replication of the Warden hub database
+Wants=network-online.target
+After=network-online.target warden-hub.service
+StartLimitIntervalSec=0
+
+[Service]
+User=warden
+Group=warden
+EnvironmentFile=-/etc/warden-hub/litestream.env
+ExecStart=/usr/bin/litestream replicate -config /etc/warden-hub/litestream.yml
+Restart=always
+RestartSec=5
+UMask=0077
+MemoryMax=256M
+CPUWeight=50
+ReadWritePaths=/var/lib/warden-hub
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

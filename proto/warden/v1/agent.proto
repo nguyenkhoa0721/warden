@@ -1,0 +1,293 @@
+syntax = "proto3";
+
+// The contract between the hub and its agents.
+//
+// Agents dial out to the hub; the hub never dials an agent. Everything that
+// changes a server travels as a SignedCommand, whose payload bytes are what is
+// signed, so the encoding never has to be reproduced to verify a signature.
+package warden.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "warden/v1/command.proto";
+
+option go_package = "warden/gen/warden/v1;wardenv1";
+
+// Served without a client certificate: the caller does not have one yet.
+service EnrollmentService {
+  rpc Enroll(EnrollRequest) returns (EnrollResponse);
+}
+
+// Served over mutual TLS. The server ID comes from the client certificate,
+// never from a message field.
+service AgentService {
+  rpc Connect(stream AgentMessage) returns (stream HubMessage);
+  rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse);
+  // Carries one TCP connection to sshd on the agent's loopback.
+  // The agent opens it after receiving an OpenSshTunnel command.
+  rpc Tunnel(stream TunnelFrame) returns (stream TunnelFrame);
+}
+
+message EnrollRequest {
+  string token = 1; // single use, expires in 15 minutes
+  bytes csr_der = 2;
+  HostInfo host = 3;
+}
+
+message EnrollResponse {
+  string server_id = 1;
+  bytes certificate_der = 2;
+  repeated bytes ca_chain_der = 3;
+  TrustBundle trust = 4;
+  repeated HubEndpoint hubs = 5;
+  uint64 term = 6; // the current leadership term, where a new verifier starts
+}
+
+message RenewCertificateRequest {
+  bytes csr_der = 1;
+}
+
+message RenewCertificateResponse {
+  // Never a CA: only an approved UpdateTrust changes whom an agent trusts.
+  reserved 2;
+  bytes certificate_der = 1;
+}
+
+message HubEndpoint {
+  string url = 1;
+  repeated string addresses = 2; // IPs, so that isolation works without DNS
+  bool standby = 3;
+}
+
+message AgentMessage {
+  oneof body {
+    Hello hello = 1;
+    Heartbeat heartbeat = 2;
+    MetricsBatch metrics = 3;
+    EventBatch events = 4;
+    CommandResult command_result = 5;
+    StateReport state = 6;
+    TrafficReport traffic = 7;
+    BanReport bans = 8;
+    PeerHubStatus peer_hub_status = 9;
+  }
+}
+
+message HubMessage {
+  oneof body {
+    Welcome welcome = 1;
+    SignedCommand command = 2;
+    EventAck event_ack = 3;
+    PeerHubQuery peer_hub_query = 4;
+  }
+}
+
+message Hello {
+  string agent_version = 1;
+  HostInfo host = 2;
+  uint64 term = 3;
+  uint64 firewall_revision = 4;
+  bool safe_mode = 5;
+}
+
+message Welcome {
+  google.protobuf.Timestamp hub_time = 1;
+  uint64 term = 2;
+  bool standby = 3;
+}
+
+message Heartbeat {
+  google.protobuf.Timestamp sent_at = 1;
+  google.protobuf.Duration uptime = 2;
+  uint64 spool_bytes = 3;
+  repeated ModuleStatus modules = 4;
+}
+
+message ModuleStatus {
+  string name = 1;
+  bool healthy = 2;
+  string detail = 3;
+}
+
+// A standby asks agents whether the primary is still visible to them.
+message PeerHubQuery {
+  string query_id = 1;
+}
+
+message PeerHubStatus {
+  string query_id = 1;
+  bool primary_connected = 2;
+  google.protobuf.Timestamp primary_last_seen = 3;
+}
+
+message HostInfo {
+  string hostname = 1;
+  string os_id = 2;
+  string os_version = 3;
+  string kernel = 4;
+  string arch = 5;
+  uint32 cpu_count = 6;
+  uint64 memory_bytes = 7;
+  bool has_docker = 8;
+  bool has_coolify = 9;
+  repeated string conflicting_firewalls = 10; // "ufw", "firewalld"
+  repeated NetworkInterface interfaces = 11;
+  string wireguard_public_key = 12;
+  uint32 ssh_port = 13;
+  repeated string ssh_host_keys = 14; // public keys in authorized_keys form
+}
+
+message NetworkInterface {
+  string name = 1;
+  repeated string cidrs = 2;
+  Kind kind = 3;
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_LOOPBACK = 1;
+    KIND_PUBLIC = 2;
+    KIND_PRIVATE = 3;
+    KIND_DOCKER = 4;
+    KIND_WIREGUARD = 5;
+  }
+}
+
+message MetricsBatch {
+  repeated MetricsSample samples = 1;
+}
+
+// One row per server per sample.
+message MetricsSample {
+  google.protobuf.Timestamp at = 1;
+  float cpu_percent = 2;
+  float cpu_steal_percent = 3;
+  float load1 = 4;
+  uint64 memory_used_bytes = 5;
+  uint64 memory_total_bytes = 6;
+  uint64 swap_used_bytes = 7;
+  repeated DiskUsage disks = 8;
+  uint64 disk_read_bytes_per_second = 9;
+  uint64 disk_write_bytes_per_second = 10;
+  uint64 net_rx_bytes_per_second = 11;
+  uint64 net_tx_bytes_per_second = 12;
+  repeated ContainerSample containers = 13;
+  repeated ProcessSample top_processes = 14;
+}
+
+message DiskUsage {
+  string mount = 1;
+  uint64 used_bytes = 2;
+  uint64 total_bytes = 3;
+  float inodes_used_percent = 4;
+}
+
+message ContainerSample {
+  string id = 1;
+  string name = 2;
+  string image = 3;
+  string state = 4;
+  float cpu_percent = 5;
+  uint64 memory_bytes = 6;
+  uint32 restart_count = 7;
+}
+
+message ProcessSample {
+  uint32 pid = 1;
+  string name = 2;
+  string user = 3;
+  string command = 4; // secrets redacted by the agent, at most 256 bytes
+  float cpu_percent = 5; // of one core
+  uint64 memory_bytes = 6;
+  uint64 start_time_ticks = 7; // with the PID, names one process for good
+}
+
+message EventBatch {
+  repeated Event events = 1;
+}
+
+message EventAck {
+  repeated string event_ids = 1;
+}
+
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_INFO = 1;
+  SEVERITY_LOW = 2;
+  SEVERITY_HIGH = 3;
+  SEVERITY_CRITICAL = 4;
+}
+
+// Something observed on a server. Attribute values may have been written by an
+// attacker: they are data to display and match, never instructions or markup.
+message Event {
+  string id = 1; // UUIDv7, also the deduplication key
+  google.protobuf.Timestamp at = 2;
+  string kind = 3; // see internal/core/event.go
+  Severity severity = 4;
+  string subject = 5; // what it is about: a path, user, unit, container
+  map<string, string> attributes = 6;
+}
+
+message CommandResult {
+  string command_id = 1;
+  Status status = 2;
+  string error = 3;
+  bytes output = 4; // JSON, shape depends on the command
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    STATUS_SUCCEEDED = 1;
+    STATUS_FAILED = 2;
+    STATUS_REJECTED = 3; // bad signature, expired, replayed or unsafe
+    STATUS_ROLLED_BACK = 4;
+    STATUS_AWAITING_CONFIRMATION = 5;
+  }
+}
+
+// What is actually in force on the server, read back rather than assumed.
+message StateReport {
+  FirewallSpec firewall = 1;
+  bool firewall_pending_confirmation = 2;
+  bool isolated = 3;
+  repeated MeshPeerStatus mesh_peers = 4;
+  repeated ListeningPort listening_ports = 5;
+  bool bans_enforced = 6; // false in observe mode, which drops nothing
+}
+
+message MeshPeerStatus {
+  string server_id = 1;
+  string active_path = 2; // "direct" or the relay's server ID
+  google.protobuf.Timestamp last_handshake = 3;
+  google.protobuf.Duration latency = 4;
+}
+
+message ListeningPort {
+  Protocol protocol = 1;
+  uint32 port = 2;
+  string address = 3;
+  string process = 4;
+  string container = 5;
+}
+
+message TrafficReport {
+  repeated TrafficObservation observations = 1;
+}
+
+message TrafficObservation {
+  string source_ip = 1;
+  Protocol protocol = 2;
+  uint32 port = 3; // the original port, before Docker's DNAT
+  PathKind path = 4;
+  uint64 connections = 5; // new since the previous report, not a running total
+  google.protobuf.Timestamp first_seen = 6;
+  google.protobuf.Timestamp last_seen = 7;
+  bool blocked = 8; // dropped, or in observe mode would have been dropped
+}
+
+message BanReport {
+  repeated Ban bans = 1; // decided locally by CrowdSec, already in force
+}
+
+message TunnelFrame {
+  string tunnel_id = 1; // first frame only
+  bytes data = 2;
+  bool close = 3;
+}

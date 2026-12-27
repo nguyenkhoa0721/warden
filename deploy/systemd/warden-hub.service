@@ -1,0 +1,59 @@
+# The hub: UI and API on loopback (Caddy adds TLS), agents on 8443, enrollment on 8444.
+[Unit]
+Description=Warden hub
+Wants=network-online.target warden-signer.service
+After=network-online.target warden-signer.service
+StartLimitIntervalSec=0
+
+[Service]
+User=warden
+Group=warden
+# Reaches the signer's socket.
+SupplementaryGroups=warden-sock
+EnvironmentFile=/etc/warden-hub/hub.env
+LoadCredential=master-key:/etc/warden-hub/master-key
+# Optional credentials (litestream keys, peer-master-key) go in a drop-in: a
+# missing file would stop the unit. See docs/operations.md.
+ExecStart=/usr/local/bin/warden-hub serve
+Restart=always
+RestartSec=2
+StateDirectory=warden-hub
+StateDirectoryMode=0700
+UMask=0077
+MemoryHigh=1G
+MemoryMax=1536M
+TasksMax=512
+LimitNOFILE=65536
+
+# No port below 1024: Caddy has 443. Serving it without Caddy takes a drop-in,
+# see docs/operations.md.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

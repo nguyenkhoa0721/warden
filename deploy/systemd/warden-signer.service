@@ -1,0 +1,56 @@
+# Holds the approval key and the SSH CA. No network at all: only the Unix socket.
+[Unit]
+Description=Warden signer
+StartLimitIntervalSec=0
+
+[Service]
+User=warden-signer
+Group=warden-sock
+EnvironmentFile=/etc/warden-signer/signer.env
+LoadCredential=master-key:/etc/warden-signer/master-key
+ExecStart=/usr/local/bin/warden-signer serve --rp-id ${WARDEN_RP_ID} --origin ${WARDEN_ORIGIN} --socket-group warden-sock --allow-user warden
+Restart=always
+RestartSec=2
+StateDirectory=warden-signer
+StateDirectoryMode=0700
+RuntimeDirectory=warden-signer
+RuntimeDirectoryMode=0750
+UMask=0077
+MemoryMax=256M
+TasksMax=64
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+# Not PrivateUsers: the socket check needs the real user ID of the hub.
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Giving the socket to the hub's group is a chown, which @privileged includes.
+SystemCallFilter=@chown
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

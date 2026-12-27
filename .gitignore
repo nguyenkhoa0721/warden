@@ -1,0 +1,43 @@
+# Build output
+/bin/
+/dist/
+/internal/hub/webui/dist/*
+!/internal/hub/webui/dist/.gitkeep
+/test/lab/**/.build*/
+*.test
+*.exe
+
+# Web
+node_modules/
+/web/dist/
+.vite/
+*.tsbuildinfo
+
+# Test and profiling output
+*.out
+*.prof
+coverage/
+*.log
+
+# Data
+*.db
+*.db-*
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+master-key
+*-master-key
+/deploy/compose/keys/
+
+# Local tools and editors
+.claude/settings.local.json
+.claude/worktrees/
+.idea/
+.vscode/
+*.swp
+.DS_Store

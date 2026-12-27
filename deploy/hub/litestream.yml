@@ -1,0 +1,15 @@
+# For Litestream 0.5.x only, which warden-hub also uses to check the replica and, on a
+# standby, to restore it. Fill in bucket and endpoint, then see
+# docs/operations.md. Litestream 0.5 cannot encrypt before uploading: the hub
+# encrypts secret columns itself, the rest relies on the bucket's encryption.
+snapshot:
+  interval: 24h
+  retention: 336h
+dbs:
+  - path: "/var/lib/warden-hub/core.db"
+    replica:
+      type: "s3"
+      path: "hub-a"
+      bucket: "CHANGE-ME"
+      endpoint: "https://CHANGE-ME"
+      sync-interval: 1s
