@@ -156,7 +156,7 @@ Even without sharing, CrowdSec downloads rules from its hub when it is installed
 
 **Resources** (measured on an arm64 virtual machine, low log volume): the package takes about 320 MB of disk; RAM 125–140 MB (including cache: 150–165 MB when idle, up to 230 MB when 50 IPs are brute-forcing passwords); CPU 0.1% of a core when idle, about 2% under brute force. Keep at least 250 MB of RAM free for CrowdSec.
 
-**AppSec** is off by default. **Log only** mode blocks nothing, even IPs that match several rules. **Block** mode returns 403, and an IP that matches two different rules within 60 seconds is blocked outright at the firewall for 4 hours. How to attach it to Traefik: [operations.md](operations.md#enable-appsec-with-coolifys-traefik).
+**AppSec** is off by default. **Log only** mode blocks nothing, even IPs that match several rules. **Block** mode returns 403, and an IP that matches two different rules within 60 seconds is blocked outright at the firewall for 4 hours. How to attach it to Traefik: [operations.md](operations.md#enable-appsec-with-traefik).
 
 ## 5. Standby hub
 

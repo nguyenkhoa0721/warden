@@ -70,7 +70,7 @@ The last five change who may approve. `passkey.*` acts on one's own account and 
 
 ## Step-up
 
-These hub-only changes need it: `POST, PATCH, DELETE /ai/clients`, and `PUT /settings` when the body holds a key marked step-up in the settings table (all of `network` and `detect`, every secret and every outbound address), `DELETE /servers/{id}`, `PATCH /servers/{id}` when it confirms addresses, changes `is_coolify` or changes membership of a group a rule names, and `PATCH /groups/{id}` when it changes the members of such a group. They answer the first request with 403, code `step_up_required` and `{"step_up": {"id", "assertion_options"}}` beside `error`. The browser asks for the passkey and repeats the identical request with headers `X-Warden-Step-Up: <id>` and `X-Warden-Assertion: <base64url JSON>`.
+These hub-only changes need it: `POST, PATCH, DELETE /ai/clients`, and `PUT /settings` when the body holds a key marked step-up in the settings table (all of `network` and `detect`, every secret and every outbound address), `DELETE /servers/{id}`, `PATCH /servers/{id}` when it confirms addresses, changes `is_controller` or changes membership of a group a rule names, and `PATCH /groups/{id}` when it changes the members of such a group. They answer the first request with 403, code `step_up_required` and `{"step_up": {"id", "assertion_options"}}` beside `error`. The browser asks for the passkey and repeats the identical request with headers `X-Warden-Step-Up: <id>` and `X-Warden-Assertion: <base64url JSON>`.
 
 ## Session
 
@@ -127,9 +127,9 @@ Login `result` is `success`, `failure` or `ended` (a session closed).
 
 `swap` and the two `disk_` rates are in bytes and bytes per second; the other series are percentages or load. A `Job` row's `untrusted` also has `sha256` and `path`.
 
-`Server`: `{"id", "name", "status": "online|offline|pending|isolated", "group_ids", "public_ips", "private_ips", "mesh_ip", "os", "agent_version", "last_seen_at", "cpu_percent", "memory_percent", "disk_percent", "firewall_mode", "is_relay", "is_coolify", "traps_enabled", "safe_mode", "unconfirmed_ips", "bans_enforced", "not_following", "reenroll_needed"}`; the last two only when set: the agent last accepted an older leadership term and ignores this hub (approve `hub.lead`); `reenroll_needed` adds that it never got this hub's keys (readiness items `not-following`, `cannot-follow`)
+`Server`: `{"id", "name", "status": "online|offline|pending|isolated", "group_ids", "public_ips", "private_ips", "mesh_ip", "os", "agent_version", "last_seen_at", "cpu_percent", "memory_percent", "disk_percent", "firewall_mode", "is_relay", "is_controller", "traps_enabled", "safe_mode", "unconfirmed_ips", "bans_enforced", "not_following", "reenroll_needed"}`; the last two only when set: the agent last accepted an older leadership term and ignores this hub (approve `hub.lead`); `reenroll_needed` adds that it never got this hub's keys (readiness items `not-following`, `cannot-follow`)
 
-Addresses a server reports about itself are not trusted as a firewall source until the hub has seen the server connect from them or a person confirmed them: until then they are in `unconfirmed_ips`. `PATCH /servers/{id}` takes `{"name", "group_ids", "private_network", "is_coolify", "confirm_ips": []}`. An address that already belongs to another server is refused and raises an incident.
+Addresses a server reports about itself are not trusted as a firewall source until the hub has seen the server connect from them or a person confirmed them: until then they are in `unconfirmed_ips`. `PATCH /servers/{id}` takes `{"name", "group_ids", "private_network", "is_controller", "confirm_ips": []}`. An address that already belongs to another server is refused and raises an incident.
 
 ## Incidents and changes
 
@@ -176,7 +176,7 @@ Addresses a server reports about itself are not trusted as a firewall source unt
 |---|---|---|
 | `no_admin_address` | error, warning | No administrator address is configured (settings, network) |
 | `admin_access_lost` | error, warning | An administrator range would lose SSH |
-| `coolify_address_unknown`, `coolify_access_lost` | error, warning | The Coolify machine would lose SSH |
+| `controller_address_unknown`, `controller_access_lost` | error, warning | A management server would lose SSH |
 | `ssh_port_mismatch`, `no_ruleset` | error, warning | The compiled ruleset does not fit the server |
 | `invalid_rule` | error | A rule cannot be compiled |
 | `no_hub_address` | error | The hub does not know its own address |
@@ -202,7 +202,8 @@ Addresses a server reports about itself are not trusted as a firewall source unt
 | `POST /settings/alerts/test` | |
 | `GET /terminal/{id}` | WebSocket, single use, 30 second window. Binary frames carry terminal data; text frames carry `{"type": "resize", "cols", "rows"}` |
 | `GET /stream` | Server-sent events: `server`, `incident`, `proposal`, `operation`, `ban`. Data is `{"id"}`; the client refetches |
-| `POST /hooks/coolify/{secret}` | Coolify notifications; no session |
+| `POST /hooks/deploy/{secret}` | Deploys and service changes from any tool; no session. See [operations.md](operations.md#report-deploys-to-the-timeline) |
+| `POST /hooks/coolify/{secret}` | The same for Coolify's own notifications; no session |
 
 ### Settings keys
 

@@ -35,8 +35,8 @@ func (s *Service) Readiness(ctx context.Context, a Actor) (Readiness, error) {
 	byID := map[string]store.Server{}
 	for _, v := range servers {
 		byID[v.ID] = v
-		if v.IsCoolify {
-			snapshot.Coolify = &detect.Coolify{Alive: v.Status == store.ServerOnline}
+		if v.IsController {
+			snapshot.Controller = &detect.Controller{Alive: v.Status == store.ServerOnline}
 		}
 	}
 	for _, g := range groups {

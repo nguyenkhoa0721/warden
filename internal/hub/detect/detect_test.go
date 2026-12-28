@@ -348,7 +348,7 @@ func TestReadiness(t *testing.T) {
 		Groups: []AppGroup{{ID: "w", Name: "web", HasLoadBalancer: true, Servers: []Node{{"a", "x", true}, {"b", "y", true}}}},
 		Databases: []Database{{ID: "d", Name: "pg", PrimaryServerID: "a", Replicas: []Replica{{ServerID: "b"}},
 			LastBackupAt: start.Add(-time.Hour), LastRestoreAt: start.Add(-time.Hour), BackupCopies: 3, BackupLocations: 2, OffProviderCopy: true}},
-		Coolify:      &Coolify{Alive: true, LastBackupAt: start},
+		Controller:   &Controller{Alive: true},
 		Certificates: []Certificate{{"a.example", start.Add(60 * 24 * time.Hour)}},
 	}
 	for _, i := range Readiness(healthy, start) {
@@ -359,7 +359,7 @@ func TestReadiness(t *testing.T) {
 	bad := Snapshot{
 		Groups:       []AppGroup{{ID: "w", Name: "web", Servers: []Node{{"a", "x", true}}}},
 		Databases:    []Database{{ID: "d", Name: "pg", PrimaryServerID: "a", Replicas: []Replica{{ServerID: "a", Lag: time.Hour}}, LastBackupAt: start.Add(-27 * time.Hour)}},
-		Coolify:      &Coolify{},
+		Controller:   &Controller{},
 		Certificates: []Certificate{{"a.example", start.Add(13 * 24 * time.Hour)}},
 	}
 	var ids []string
@@ -369,7 +369,7 @@ func TestReadiness(t *testing.T) {
 			t.Errorf("bad item %+v", i)
 		}
 	}
-	want := []string{"coolify:down", "database:d:backup", "certificate:a.example:expiring", "coolify:backup",
+	want := []string{"controller:down", "database:d:backup", "certificate:a.example:expiring",
 		"database:d:copies", "database:d:lag:a", "database:d:replica", "database:d:restore", "group:w:single"}
 	if !slices.Equal(ids, want) {
 		t.Errorf("got %q", ids)

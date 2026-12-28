@@ -38,7 +38,7 @@ type Server struct {
 	// FirewallMode "observe" means nothing is dropped there, bans included.
 	FirewallMode string `json:"firewall_mode"`
 	IsRelay      bool   `json:"is_relay"`
-	IsCoolify    bool   `json:"is_coolify"`
+	IsController bool   `json:"is_controller"`
 	TrapsEnabled bool   `json:"traps_enabled"`
 	SafeMode     bool   `json:"safe_mode"`
 	// UnconfirmedIPs are reported addresses that open no firewall yet.
@@ -140,7 +140,7 @@ type ServerPatch struct {
 	Name           *string   `json:"name,omitempty"`
 	GroupIDs       *[]string `json:"group_ids,omitempty"`
 	PrivateNetwork *string   `json:"private_network,omitempty"`
-	IsCoolify      *bool     `json:"is_coolify,omitempty"`
+	IsController   *bool     `json:"is_controller,omitempty"`
 	// ConfirmIPs are reported addresses a person says are the server's.
 	ConfirmIPs []string `json:"confirm_ips,omitempty"`
 }

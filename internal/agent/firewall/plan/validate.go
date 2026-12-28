@@ -62,8 +62,8 @@ func ParsePrefixes(in []string, limit int) ([]netip.Prefix, error) {
 
 // Protected is the access that is accepted before any rule or ban.
 type Protected struct {
-	Hubs, Admins, Coolify []netip.Prefix
-	SSHPort               uint16
+	Hubs, Admins, Controllers []netip.Prefix
+	SSHPort                   uint16
 	// Servers are the other managed servers. They are never banned, and
 	// nothing is accepted from them on that account.
 	Servers []netip.Prefix
@@ -71,7 +71,7 @@ type Protected struct {
 
 // Unbannable returns every prefix no ban may touch.
 func (p Protected) Unbannable() []netip.Prefix {
-	return slices.Concat(p.Hubs, p.Admins, p.Coolify, p.Servers)
+	return slices.Concat(p.Hubs, p.Admins, p.Controllers, p.Servers)
 }
 
 // AllowRule is a validated firewall rule. Prefixes and ports are merged, so that no
@@ -107,8 +107,8 @@ func ParseProtected(in *wardenv1.ProtectedAccess, required bool) (Protected, err
 	if out.Admins, err = ParsePrefixes(in.GetAdminCidrs(), MaxProtectedCIDRs); err != nil {
 		return out, fmt.Errorf("admin CIDRs: %w", err)
 	}
-	if out.Coolify, err = ParsePrefixes(in.GetCoolifyCidrs(), MaxProtectedCIDRs); err != nil {
-		return out, fmt.Errorf("coolify CIDRs: %w", err)
+	if out.Controllers, err = ParsePrefixes(in.GetControllerCidrs(), MaxProtectedCIDRs); err != nil {
+		return out, fmt.Errorf("controller CIDRs: %w", err)
 	}
 	if out.Servers, err = ParsePrefixes(in.GetServerCidrs(), MaxServerCIDRs); err != nil {
 		return out, fmt.Errorf("server CIDRs: %w", err)

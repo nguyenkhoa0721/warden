@@ -42,6 +42,7 @@ type integrations struct {
 	ranges     *cloudflare.Keeper
 	attack     *cloudflare.UnderAttack
 	receiver   *coolify.Receiver
+	deploys    *coolify.Receiver // the same webhook for any other tool
 	enricher   *coolify.Enricher
 	prober     *probe.Prober
 	lag        *ha.LagMonitor
@@ -201,15 +202,19 @@ func (in *integrations) prepare() error {
 		}
 	}
 
-	if cfg.CoolifySecret != "" && !n.standby {
+	if cfg.WebhookSecret != "" && !n.standby {
 		if in.enricher, err = coolify.NewEnricher(coolify.EnricherOptions{Reader: deployments{in}, Completer: n.store,
 			Logger: logger(a.log, "coolify")}); err != nil {
 			return err
 		}
-		in.receiver, err = coolify.NewReceiver(coolify.ReceiverConfig{Secret: cfg.CoolifySecret, Allowed: in.fromCoolify,
+		in.receiver, err = coolify.NewReceiver(coolify.ReceiverConfig{Secret: cfg.WebhookSecret, Allowed: in.fromController,
 			Sink: in.change, Now: cfg.Now, Logger: logger(a.log, "coolify")})
 		if err != nil {
 			return fmt.Errorf("coolify webhook: %w", err)
+		}
+		if in.deploys, err = coolify.NewReceiver(coolify.ReceiverConfig{Secret: cfg.WebhookSecret, Plain: true,
+			Allowed: in.fromController, Sink: in.deployed, Now: cfg.Now, Logger: logger(a.log, "deploys")}); err != nil {
+			return fmt.Errorf("deploy webhook: %w", err)
 		}
 	}
 	return nil
@@ -452,10 +457,11 @@ func probeLabel(p store.Probe) string {
 	return p.Name + " (" + address + ")"
 }
 
-// fromCoolify says whether an address may call the webhook.
-func (in *integrations) fromCoolify(ip netip.Addr) bool {
+// fromController says whether an address may call the webhooks: one the hub
+// was told of, or a management server's.
+func (in *integrations) fromController(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	if slices.ContainsFunc(in.n.app.cfg.CoolifyAddrs, func(p netip.Prefix) bool { return p.Contains(ip) }) {
+	if slices.ContainsFunc(in.n.app.cfg.WebhookAddrs, func(p netip.Prefix) bool { return p.Contains(ip) }) {
 		return true
 	}
 	ctx, cancel := context.WithTimeout(in.n.ctx, 5*time.Second)
@@ -465,24 +471,33 @@ func (in *integrations) fromCoolify(ip netip.Addr) bool {
 		return false
 	}
 	return slices.ContainsFunc(servers, func(s store.Server) bool {
-		return s.IsCoolify && slices.Contains(slices.Concat(s.PublicIPs, s.PrivateIPs, s.EgressIPs), ip.String())
+		return s.IsController && slices.Contains(slices.Concat(s.PublicIPs, s.PrivateIPs, s.EgressIPs), ip.String())
 	})
 }
 
-// change records what Coolify reported.
+// change records what Coolify reported, and asks it for what it left out.
 func (in *integrations) change(ctx context.Context, c coolify.Change) error {
+	if err := in.record(ctx, "coolify", c); err != nil {
+		return err
+	}
+	in.enricher.Enqueue(c)
+	return nil
+}
+
+// deployed records what another tool reported.
+func (in *integrations) deployed(ctx context.Context, c coolify.Change) error {
+	return in.record(ctx, "webhook", c)
+}
+
+func (in *integrations) record(ctx context.Context, actor string, c coolify.Change) error {
 	kind := c.Kind
 	if kind != core.EventDeploy && kind != core.EventServiceChanged {
 		return errors.New("unexpected change kind")
 	}
 	_, err := in.n.store.InsertEvents(ctx, []store.Event{{ID: store.NewID(), At: c.At, Kind: kind,
-		Severity: wardenv1.Severity_SEVERITY_INFO, Title: c.Title, Actor: "coolify", Subject: c.Subject,
+		Severity: wardenv1.Severity_SEVERITY_INFO, Title: c.Title, Actor: actor, Subject: c.Subject,
 		Attributes: c.Attributes}})
-	if err != nil {
-		return err
-	}
-	in.enricher.Enqueue(c)
-	return nil
+	return err
 }
 
 // deployments reads from Coolify with the settings of the moment.

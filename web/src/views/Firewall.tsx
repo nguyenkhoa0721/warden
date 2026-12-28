@@ -220,7 +220,7 @@ function Rules({ firewall }: { firewall: Data }) {
   const templates: [Key, Partial<Rule>][] = [
     ['fw.tplWeb', { name: t('fw.tplWeb'), source: { type: 'any' }, ports: '80,443', path: 'ip' }],
     ['fw.tplDb', { name: t('fw.tplDb'), source: { type: 'group', value: '' }, ports: '5432' }],
-    ['fw.tplCoolify', { name: t('fw.tplCoolify'), source: { type: 'list', value: 'admins' }, ports: '8000', path: 'ip' }],
+    ['fw.tplPanel', { name: t('fw.tplPanel'), source: { type: 'list', value: 'admins' }, ports: '8000', path: 'ip' }],
   ]
 
   const discard = () => {

@@ -1,5 +1,6 @@
 // Package coolify reads what Coolify has to say: its notification webhook and
-// a few read-only API calls.
+// a few read-only API calls. The same webhook, without Coolify's name on it,
+// takes deploys reported by any other tool in the same shape.
 //
 // Coolify signs nothing, so the webhook is protected by a secret in the path
 // and by the sender's address. Notification payloads name the deployment but
@@ -48,6 +49,11 @@ type Notification struct {
 	ContainerName   string `json:"container_name"`
 	ServerName      string `json:"server_name"`
 	ServerUUID      string `json:"server_uuid"`
+
+	// Sent by other tools. Coolify sends none of them.
+	Commit        string `json:"commit"`
+	CommitMessage string `json:"commit_message"`
+	Author        string `json:"author"`
 }
 
 // Change is a notification as an entry of the change timeline.
@@ -74,19 +80,24 @@ func ParseNotification(body []byte) (Notification, error) {
 	return n, nil
 }
 
-var changes = map[string]struct{ kind, title string }{
-	"deployment_success":          {core.EventDeploy, "Coolify deployment succeeded"},
-	"deployment_failed":           {core.EventDeploy, "Coolify deployment failed"},
-	"status_changed":              {core.EventServiceChanged, "Coolify resource status changed"},
-	"restart_limit_reached":       {core.EventServiceChanged, "Coolify restart limit reached"},
-	"container_restarted":         {core.EventServiceChanged, "Coolify restarted a container"},
-	"server_reachable":            {core.EventServiceChanged, "Coolify can reach a server again"},
-	"server_unreachable":          {core.EventServiceChanged, "Coolify cannot reach a server"},
-	"server_ssh_host_key_changed": {core.EventServiceChanged, "SSH host key of a server changed"},
+type wording struct{ kind, title, plain string }
+
+var changes = map[string]wording{
+	"deployment_success":          {core.EventDeploy, "Coolify deployment succeeded", "Deployment succeeded"},
+	"deployment_failed":           {core.EventDeploy, "Coolify deployment failed", "Deployment failed"},
+	"status_changed":              {core.EventServiceChanged, "Coolify resource status changed", "Service status changed"},
+	"restart_limit_reached":       {core.EventServiceChanged, "Coolify restart limit reached", "Restart limit reached"},
+	"container_restarted":         {core.EventServiceChanged, "Coolify restarted a container", "A container was restarted"},
+	"server_reachable":            {core.EventServiceChanged, "Coolify can reach a server again", "A server can be reached again"},
+	"server_unreachable":          {core.EventServiceChanged, "Coolify cannot reach a server", "A server cannot be reached"},
+	"server_ssh_host_key_changed": {core.EventServiceChanged, "SSH host key of a server changed", "SSH host key of a server changed"},
 }
 
 // Change returns the timeline entry, or false when the event records no change.
-func (n Notification) Change() (Change, bool) {
+func (n Notification) Change() (Change, bool) { return n.change(false) }
+
+// change words the entry for Coolify, or plainly for any other sender.
+func (n Notification) change(plain bool) (Change, bool) {
 	c, ok := changes[n.Event]
 	if !ok {
 		return Change{}, false
@@ -97,7 +108,15 @@ func (n Notification) Change() (Change, bool) {
 			out.Attributes[k] = v
 		}
 	}
-	add("coolify_event", n.Event)
+	if plain {
+		out.Title = c.plain
+		add("event", n.Event)
+		add(AttrCommit, n.Commit)
+		add(AttrCommitMessage, n.CommitMessage)
+		add("author", n.Author)
+	} else {
+		add("coolify_event", n.Event)
+	}
 	add("application", n.ApplicationName)
 	add("application_uuid", n.ApplicationUUID)
 	add("deployment_uuid", n.DeploymentUUID)
@@ -146,7 +165,9 @@ const (
 
 // ReceiverConfig configures the webhook endpoint.
 type ReceiverConfig struct {
-	Secret  string                              // at least 24 characters
+	Secret string // at least 24 characters
+	// Plain is for senders other than Coolify: no vendor in the wording.
+	Plain   bool
 	Allowed func(netip.Addr) bool               // whether this is Coolify's address
 	Sink    func(context.Context, Change) error // stores the change
 	Now     func() time.Time
@@ -208,7 +229,7 @@ func (h *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	change, ok := n.Change()
+	change, ok := n.change(h.c.Plain)
 	if !ok {
 		w.WriteHeader(http.StatusNoContent)
 		return

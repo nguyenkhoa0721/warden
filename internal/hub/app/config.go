@@ -65,8 +65,8 @@ type Config struct {
 	// Disk replaces how the free space of the state directory is read.
 	Disk func(dir string) (ops.DiskSpace, error)
 
-	CoolifySecret string // empty leaves the webhook off
-	CoolifyAddrs  []netip.Prefix
+	WebhookSecret string // empty leaves the webhook off
+	WebhookAddrs  []netip.Prefix
 	HeartbeatURL  string
 
 	RecordTerminals bool
@@ -137,8 +137,8 @@ func (c *Config) validate() error {
 	if c.SignerSocket == "" {
 		return errors.New("the signer socket is required")
 	}
-	if c.CoolifySecret != "" && len(c.CoolifySecret) < 24 {
-		return fmt.Errorf("the Coolify webhook secret must be at least 24 characters")
+	if c.WebhookSecret != "" && len(c.WebhookSecret) < 24 {
+		return fmt.Errorf("the webhook secret must be at least 24 characters")
 	}
 	if c.StandbyCycle <= 0 {
 		c.StandbyCycle = time.Minute

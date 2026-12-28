@@ -38,9 +38,10 @@ func (c *Containers) Run(ctx context.Context, emit watch.Emit) error {
 	return c.Source.Run(ctx, func(ct Container) { c.Handle(ct, emit) })
 }
 
-// coolify recognises Coolify's own containers. A name alone is not enough, since
+// platformContainer recognises the own containers of a deploy platform, so far
+// Coolify's. A name alone is not enough, since
 // anyone who starts a container picks it.
-func coolify(c Container) bool {
+func platformContainer(c Container) bool {
 	name := strings.TrimPrefix(c.Name, "/")
 	if strings.HasPrefix(c.Image, "ghcr.io/coollabsio/") {
 		return true
@@ -71,7 +72,7 @@ func (c *Containers) Handle(ct Container, emit watch.Emit) {
 			break
 		}
 	}
-	if indicator == "" || coolify(ct) || c.flagged[ct.ID] || len(c.flagged) >= maxReported {
+	if indicator == "" || platformContainer(ct) || c.flagged[ct.ID] || len(c.flagged) >= maxReported {
 		return
 	}
 	if c.flagged == nil {

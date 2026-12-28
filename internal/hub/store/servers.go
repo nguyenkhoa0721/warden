@@ -45,7 +45,7 @@ type Server struct {
 	SSHPort        uint16
 	FirewallMode   string // "observe" or "enforce"
 	IsRelay        bool
-	IsCoolify      bool
+	IsController   bool
 	TrapsEnabled   bool
 	SafeMode       bool
 	Host           json.RawMessage // as last reported; written by the server
@@ -58,7 +58,7 @@ type ServerEdit struct {
 	Name           *string
 	GroupIDs       *[]string
 	PrivateNetwork *string
-	IsCoolify      *bool
+	IsController   *bool
 }
 
 // ServerReport is what an agent says about its machine.
@@ -115,7 +115,7 @@ func scanServer(r scanner) (Server, error) {
 	var host string
 	var created, seen int64
 	err := r.Scan(&v.ID, &v.Name, &v.Status, &v.MeshIP, &v.PrivateNetwork, &v.OS, &v.AgentVersion, &v.SSHPort,
-		&v.FirewallMode, &v.IsRelay, &v.IsCoolify, &v.TrapsEnabled, &v.SafeMode, &host, &created, &seen)
+		&v.FirewallMode, &v.IsRelay, &v.IsController, &v.TrapsEnabled, &v.SafeMode, &host, &created, &seen)
 	if host != "" {
 		v.Host = json.RawMessage(host)
 	}
@@ -194,7 +194,7 @@ func (s *Store) UpdateServer(ctx context.Context, id string, e ServerEdit) error
 	return wrap("update server", inTx(ctx, s.core.w, func(tx *sql.Tx) error {
 		if err := affected(tx.ExecContext(ctx, `UPDATE servers SET name = COALESCE(?, name),
 			private_network = COALESCE(?, private_network), is_coolify = COALESCE(?, is_coolify) WHERE id = ?`,
-			e.Name, e.PrivateNetwork, e.IsCoolify, id)); err != nil {
+			e.Name, e.PrivateNetwork, e.IsController, id)); err != nil {
 			return err
 		}
 		if e.GroupIDs == nil {

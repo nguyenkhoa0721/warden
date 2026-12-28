@@ -3,7 +3,7 @@
 //
 // Refusals come before actions: nothing here will stop PID 1, sshd, systemd's
 // own units, what keeps the network up, Warden's programs, Docker, containerd,
-// kernel threads or Coolify itself, and a process is only touched through a
+// kernel threads or a deploy platform itself, and a process is only touched through a
 // pidfd whose start time matches. A freeze that no person approved ends by
 // itself after MaxAutomaticFreeze.
 package respond
@@ -245,8 +245,8 @@ func (r *Responder) freezeContainer(ctx context.Context, id string, class warden
 	if err != nil {
 		return "", err
 	}
-	if coolify(c) {
-		return "", fmt.Errorf("%w: part of Coolify", ErrProtected)
+	if platformContainer(c) {
+		return "", fmt.Errorf("%w: part of the deploy platform", ErrProtected)
 	}
 	record := FrozenByAgent{Method: MethodDockerPause, ContainerID: c.ID}
 	switch c.State {
@@ -265,14 +265,18 @@ func (r *Responder) freezeContainer(ctx context.Context, id string, class warden
 	return MethodDockerPause, nil
 }
 
-var coolifyContainers = map[string]bool{
+// Containers of the deploy platforms the agent recognises, so that the tool
+// which manages the server is never frozen or killed. Coolify is the one known
+// today; add others here.
+var platformNames = map[string]bool{
 	"coolify": true, "coolify-db": true, "coolify-redis": true,
 	"coolify-realtime": true, "coolify-proxy": true, "coolify-sentinel": true,
 }
 
-// coolify reports Coolify's own containers, not the applications it deploys.
-func coolify(c dockerapi.Container) bool {
-	return coolifyContainers[c.Name] || strings.Contains(c.Image, "coollabsio/")
+// platformContainer reports a platform's own containers, not the applications
+// it deploys.
+func platformContainer(c dockerapi.Container) bool {
+	return platformNames[c.Name] || strings.Contains(c.Image, "coollabsio/")
 }
 
 var unitName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9:_.@\\-]{0,200}\.(service|scope)$`)
@@ -518,8 +522,8 @@ func (r *Responder) protectProcess(ctx context.Context, st collect.ProcStat) err
 		}
 		c, err := r.opt.Containers.Inspect(ctx, id)
 		switch {
-		case err == nil && coolify(c):
-			return refuse("part of Coolify")
+		case err == nil && platformContainer(c):
+			return refuse("part of the deploy platform")
 		case err == nil:
 			// Paths inside a container are its own, so only the
 			// container decides.

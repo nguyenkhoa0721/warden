@@ -16,7 +16,7 @@ func valid() *wardenv1.FirewallSpec {
 		Revision: 7,
 		Mode:     wardenv1.FirewallMode_FIREWALL_MODE_ENFORCE,
 		Protected: &wardenv1.ProtectedAccess{HubCidrs: []string{"192.0.2.1/32"},
-			AdminCidrs: []string{"192.0.2.2/32", "2001:db8::2/128"}, CoolifyCidrs: []string{"192.0.2.3/32"}, SshPort: 2222},
+			AdminCidrs: []string{"192.0.2.2/32", "2001:db8::2/128"}, ControllerCidrs: []string{"192.0.2.3/32"}, SshPort: 2222},
 		Rules: []*wardenv1.FirewallRule{{Id: "web", Path: wardenv1.PathKind_PATH_KIND_IP, Protocol: wardenv1.Protocol_PROTOCOL_TCP,
 			Ports: []*wardenv1.PortRange{{First: 443, Last: 443}, {First: 80, Last: 80}}, SourceCidrs: []string{"0.0.0.0/0"}}},
 		WireguardPort: 51820,

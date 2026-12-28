@@ -280,8 +280,8 @@ func (b *builder) isolate(params json.RawMessage) error {
 		if v.IsRelay {
 			b.warn("danger", id, v.Name+" relays traffic for other servers")
 		}
-		if v.IsCoolify {
-			b.warn("danger", id, v.Name+" is a Coolify host, so deploys will stop")
+		if v.IsController {
+			b.warn("danger", id, v.Name+" is a management server, so it will lose access to the others")
 		}
 		n, err := b.command(id, isolationTTL, func(c *wardenv1.Command) {
 			c.Body = &wardenv1.Command_IsolateServer{IsolateServer: &wardenv1.IsolateServer{

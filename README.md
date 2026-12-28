@@ -4,7 +4,7 @@
 
 ## What is Warden?
 
-Warden is a self-hosted control room for your own VPSs. You install one hub and a small agent on each server, and then everything happens in the web UI: watching the servers, setting the firewall, letting servers talk to each other, and dealing with break-ins. It does not deploy apps, so it can sit next to a tool like Coolify that does.
+Warden is a self-hosted control room for your own VPSs. You install one hub and a small agent on each server, and then everything happens in the web UI: watching the servers, setting the firewall, letting servers talk to each other, and dealing with break-ins. It does not deploy apps and is not tied to any deploy tool: it sits next to whatever you use, or none.
 
 It is made of four programs written in Go:
 

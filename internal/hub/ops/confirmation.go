@@ -8,7 +8,7 @@ import (
 )
 
 // UpdateNeedsPasskey reports whether an edit of a server can change who a
-// firewall lets in: its addresses, whether it is the Coolify machine, or a
+// firewall lets in: its addresses, whether it is a management server, or a
 // group that a rule names. Such an edit is confirmed like a settings change,
 // because the next firewall approval is where it takes effect and a person
 // may not notice it there.
@@ -16,14 +16,14 @@ func (s *Service) UpdateNeedsPasskey(ctx context.Context, id string, p ServerPat
 	if len(p.ConfirmIPs) > 0 {
 		return true, nil
 	}
-	if p.IsCoolify == nil && p.GroupIDs == nil {
+	if p.IsController == nil && p.GroupIDs == nil {
 		return false, nil
 	}
 	v, err := s.store.Server(ctx, id)
 	if err != nil {
 		return false, lookup(err)
 	}
-	if p.IsCoolify != nil && *p.IsCoolify != v.IsCoolify {
+	if p.IsController != nil && *p.IsController != v.IsController {
 		return true, nil
 	}
 	if p.GroupIDs == nil {

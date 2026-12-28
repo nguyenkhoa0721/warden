@@ -40,7 +40,7 @@ func testFleet() Fleet {
 			{ID: "app1", Name: "app-1", GroupIDs: []string{"app"}, PublicIPs: ips("203.0.113.10"), PrivateIPs: ips("10.0.0.10"), PrivateNetwork: "vpc", MeshIP: ip("10.90.0.10"), Mode: enforce},
 			{ID: "app2", Name: "app-2", GroupIDs: []string{"app"}, PublicIPs: ips("203.0.113.11"), PrivateIPs: ips("10.0.0.11"), EgressIPs: ips("192.0.2.11"), MeshIP: ip("10.90.0.11"), Mode: enforce},
 			{ID: "db1", Name: "db-1", GroupIDs: []string{"db"}, PublicIPs: ips("203.0.113.20"), PrivateIPs: ips("10.0.0.20"), PrivateNetwork: "vpc", MeshIP: ip("10.90.0.20"), Mode: enforce, ListeningPorts: []uint16{5432, 22, 9999}},
-			{ID: "cool", Name: "coolify", PublicIPs: ips("203.0.113.30"), IsCoolify: true, MeshIP: ip("10.90.0.30")},
+			{ID: "cool", Name: "coolify", PublicIPs: ips("203.0.113.30"), IsController: true, MeshIP: ip("10.90.0.30")},
 		},
 	}
 }
@@ -166,7 +166,7 @@ func TestCompile(t *testing.T) {
 		t.Errorf("ports = %v", p)
 	}
 	p := db.GetProtected()
-	if !slices.Equal(p.GetCoolifyCidrs(), []string{"203.0.113.30/32"}) || p.GetSshPort() != 22 ||
+	if !slices.Equal(p.GetControllerCidrs(), []string{"203.0.113.30/32"}) || p.GetSshPort() != 22 ||
 		!slices.Equal(p.GetAdminCidrs(), []string{"198.51.100.7/32"}) || len(p.GetHubCidrs()) != 1 {
 		t.Errorf("protected = %v", p)
 	}
@@ -233,7 +233,7 @@ func TestCheckLockout(t *testing.T) {
 		"no admins":       func(f *Fleet, _ map[string]*wardenv1.FirewallSpec) { f.Admins = nil },
 		"admin is 0/0":    func(f *Fleet, _ map[string]*wardenv1.FirewallSpec) { f.Admins = []netip.Prefix{pfx("0.0.0.0/0")} },
 		"admins stripped": func(_ *Fleet, s map[string]*wardenv1.FirewallSpec) { s["db1"].Protected.AdminCidrs = nil },
-		"coolify gone":    func(_ *Fleet, s map[string]*wardenv1.FirewallSpec) { s["db1"].Protected.CoolifyCidrs = nil },
+		"coolify gone":    func(_ *Fleet, s map[string]*wardenv1.FirewallSpec) { s["db1"].Protected.ControllerCidrs = nil },
 		"coolify unknown": func(f *Fleet, _ map[string]*wardenv1.FirewallSpec) { f.Servers[3].PublicIPs = nil },
 		"wrong ssh port":  func(f *Fleet, _ map[string]*wardenv1.FirewallSpec) { f.Servers[0].SSHPort = 2222 },
 		"missing spec":    func(_ *Fleet, s map[string]*wardenv1.FirewallSpec) { delete(s, "app1") },

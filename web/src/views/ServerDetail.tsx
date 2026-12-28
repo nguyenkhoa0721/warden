@@ -292,6 +292,8 @@ function hostRows(t: T, host: Record<string, unknown>): [string, string][] {
   return HOST_KEYS.flatMap((key): [string, string][] => {
     const value = host[key]
     if (value === undefined || value === '') return []
+    // Only worth a row when one was found; Coolify is the one recognised today.
+    if (key === 'has_coolify') return value === true ? [[t('host.has_coolify'), 'Coolify']] : []
     const text = typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : key === 'memory_bytes' ? bytes(Number(value)) : visible(value, 300)
     return [[t(`host.${key}`), text]]
   })
@@ -311,7 +313,7 @@ function Settings({ server }: { server: Data }) {
   const [version, setVersion] = useState('')
   const [removing, setRemoving] = useState(false)
   const [network, setNetwork] = useState(server.private_network ?? '')
-  const [coolify, setCoolify] = useState(server.is_coolify)
+  const [controller, setController] = useState(server.is_controller)
   const confirmIp = useChange<string>(
     (ip) => ({ method: 'PATCH', path: `/servers/${enc(server.id)}`, body: { confirm_ips: [ip] } }),
     [['server', server.id], ['servers'], ['firewall']],
@@ -321,7 +323,7 @@ function Settings({ server }: { server: Data }) {
     () => ({
       method: 'PATCH',
       path: `/servers/${enc(server.id)}`,
-      body: { name: name.trim(), group_ids: groupIds, private_network: network.trim(), is_coolify: coolify },
+      body: { name: name.trim(), group_ids: groupIds, private_network: network.trim(), is_controller: controller },
     }),
     [['server', server.id], ['servers'], ['groups']],
   )
@@ -373,8 +375,8 @@ function Settings({ server }: { server: Data }) {
                 <Checks label={t('srv.groups')} options={groups.map((g) => [g.id, visible(g.name)])} selected={groupIds} onChange={setGroupIds} />
                 <Field label={t('srv.privateNetwork')} help={t('srv.privateNetworkHelp')} value={network} onChange={setNetwork} />
                 <div>
-                  <Checkbox label={t('srv.isCoolify')} checked={coolify} onChange={setCoolify} />
-                  <p className="text-xs text-muted-foreground">{t('srv.isCoolifyHelp')}</p>
+                  <Checkbox label={t('srv.isController')} checked={controller} onChange={setController} />
+                  <p className="text-xs text-muted-foreground">{t('srv.isControllerHelp')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" variant="primary" loading={save.isPending}>

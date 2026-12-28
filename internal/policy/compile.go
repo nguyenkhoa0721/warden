@@ -27,11 +27,11 @@ func Compile(f Fleet, rules []Rule, revision uint64) (map[string]*wardenv1.Firew
 			Revision: revision,
 			Mode:     mode,
 			Protected: &wardenv1.ProtectedAccess{
-				HubCidrs:     prefixStrings(mergePrefixes(usablePrefixes(f.Hubs))),
-				AdminCidrs:   AdminCIDRs(f),
-				CoolifyCidrs: prefixStrings(x.coolifyAddrs(s)),
-				SshPort:      uint32(sshPort(s)),
-				ServerCidrs:  x.serverCIDRs(s),
+				HubCidrs:        prefixStrings(mergePrefixes(usablePrefixes(f.Hubs))),
+				AdminCidrs:      AdminCIDRs(f),
+				ControllerCidrs: prefixStrings(x.controllerAddrs(s)),
+				SshPort:         uint32(sshPort(s)),
+				ServerCidrs:     x.serverCIDRs(s),
 			},
 		}
 	}
@@ -86,7 +86,7 @@ func protocol(p string) wardenv1.Protocol {
 }
 
 // CheckLockout reports every enforcing server that would lose SSH from the
-// administrators or from Coolify.
+// administrators or from a management server.
 func CheckLockout(f Fleet, specs map[string]*wardenv1.FirewallSpec) error {
 	x := newIndex(f)
 	admins := usablePrefixes(f.Admins)
@@ -116,16 +116,16 @@ func CheckLockout(f Fleet, specs map[string]*wardenv1.FirewallSpec) error {
 			}
 		}
 		for _, c := range x.servers {
-			if !c.IsCoolify || c.ID == s.ID {
+			if !c.IsController || c.ID == s.ID {
 				continue
 			}
 			addrs := sourceAddrs(c, s)
 			if len(addrs) == 0 {
-				fail(fmt.Sprintf("address of Coolify server %.64q is unknown, its SSH would be lost", x.name(c.ID)))
+				fail(fmt.Sprintf("address of management server %.64q is unknown, its SSH would be lost", x.name(c.ID)))
 			}
 			for _, a := range addrs {
-				if !slices.ContainsFunc(parseAll(p.GetCoolifyCidrs()), coverer(a)) {
-					fail(fmt.Sprintf("SSH from Coolify address %s would be lost", a))
+				if !slices.ContainsFunc(parseAll(p.GetControllerCidrs()), coverer(a)) {
+					fail(fmt.Sprintf("SSH from management address %s would be lost", a))
 				}
 			}
 		}

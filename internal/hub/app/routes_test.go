@@ -48,6 +48,7 @@ var rules = map[string]api.Access{
 	"GET /settings": api.Owner, "PUT /settings": api.Owner, "POST /settings/alerts/test": api.Owner,
 	"GET /terminal/{id}": api.Operator, "GET /stream": api.Viewer,
 	"POST /hooks/coolify/{secret}": api.External,
+	"POST /hooks/deploy/{secret}":  api.External,
 }
 
 func (h *testHub) person(owner *browser, name, role string) *browser {

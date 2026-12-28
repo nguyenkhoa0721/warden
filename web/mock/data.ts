@@ -19,7 +19,7 @@ const server = (id: string, name: string, n: number, extra: Partial<T.Server> = 
   disk_percent: 30 + n * 4,
   firewall_mode: 'enforce',
   is_relay: false,
-  is_coolify: false,
+  is_controller: false,
   traps_enabled: false,
   safe_mode: false,
   unconfirmed_ips: [],
@@ -29,7 +29,7 @@ const server = (id: string, name: string, n: number, extra: Partial<T.Server> = 
 
 export const db = {
   servers: [
-    server('srv_1', 'ops-coolify', 10, { is_coolify: true, group_ids: [] }),
+    server('srv_1', 'ops-deploy', 10, { is_controller: true, group_ids: [] }),
     server('srv_2', 'web-lotus', 11, { group_ids: ['grp_web'], is_relay: true, traps_enabled: true }),
     server('srv_3', 'web-bamboo', 12, { group_ids: ['grp_web'], cpu_percent: 93 }),
     server('srv_4', 'app-heron', 13, { not_following: true, group_ids: ['grp_app'], firewall_mode: 'observe', bans_enforced: false }),
@@ -151,7 +151,7 @@ export const db = {
   protected: [
     {
       id: 'p_coolify',
-      name: 'SSH from Coolify',
+      name: 'SSH from management servers',
       source: { type: 'server', value: 'srv_1' },
       target: { type: 'group', value: 'grp_web' },
       protocol: 'tcp',
@@ -250,7 +250,7 @@ export const db = {
       id: 'prp_1',
       action: 'workload.unfreeze',
       summary: 'Unfreeze build on web-bamboo',
-      reason: 'The process matches a Coolify build.',
+      reason: 'The process matches a build job.',
       risk: 'If it really is a miner, it runs on.',
       client_name: 'nightly-review',
       created_at: ago(5),

@@ -64,7 +64,7 @@ type Server struct {
 	PrivateNetwork string
 	MeshIP         netip.Addr
 	SSHPort        uint16
-	IsCoolify      bool
+	IsController   bool
 	RelayPort      uint16 // UDP; 0 when it is not a relay
 	Mode           wardenv1.FirewallMode
 	ListeningPorts []uint16
@@ -91,15 +91,15 @@ type Warning struct {
 
 // Stable reasons of errors and warnings. docs/api.md lists them.
 const (
-	ReasonNoAdminAddress   = "no_admin_address"
-	ReasonAdminAccessLost  = "admin_access_lost"
-	ReasonCoolifyUnknown   = "coolify_address_unknown"
-	ReasonCoolifyLost      = "coolify_access_lost"
-	ReasonSSHPort          = "ssh_port_mismatch"
-	ReasonNoRuleset        = "no_ruleset"
-	ReasonInvalidRule      = "invalid_rule"
-	ReasonBlockingOff      = "blocking_off"
-	ReasonBanNeedsApproval = "ban_needs_approval"
+	ReasonNoAdminAddress    = "no_admin_address"
+	ReasonAdminAccessLost   = "admin_access_lost"
+	ReasonControllerUnknown = "controller_address_unknown"
+	ReasonControllerLost    = "controller_access_lost"
+	ReasonSSHPort           = "ssh_port_mismatch"
+	ReasonNoRuleset         = "no_ruleset"
+	ReasonInvalidRule       = "invalid_rule"
+	ReasonBlockingOff       = "blocking_off"
+	ReasonBanNeedsApproval  = "ban_needs_approval"
 )
 
 // Error is a refusal a person reads: Text is Vietnamese and says what to do.

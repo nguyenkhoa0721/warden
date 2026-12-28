@@ -92,7 +92,7 @@ func Main(s *Spec, env Env) Table {
 	add(Rule{CT: CTEstablished | CTRelated, Verdict: VerdictAccept})
 	add(flowRules("seen")...)
 
-	for _, group := range [][]netip.Prefix{s.Protected.Admins, s.Protected.Hubs, s.Protected.Coolify} {
+	for _, group := range [][]netip.Prefix{s.Protected.Admins, s.Protected.Hubs, s.Protected.Controllers} {
 		if s.Protected.SSHPort == 0 {
 			break
 		}

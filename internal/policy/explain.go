@@ -92,8 +92,8 @@ func Explain(f Fleet, rules []Rule, from, to string, port uint16) Explanation {
 				e.Allowed = true
 				return e
 			}
-			if slices.ContainsFunc(x.coolifyAddrs(dst), coverer(a)) {
-				step(true, "The SSH port is always open to Coolify servers.")
+			if slices.ContainsFunc(x.controllerAddrs(dst), coverer(a)) {
+				step(true, "The SSH port is always open to management servers.")
 				e.Allowed = true
 				return e
 			}
@@ -160,9 +160,9 @@ func ProtectedRules(f Fleet) []Rule {
 			Target: target, Protocol: "tcp", Ports: ports, Path: PathIP, Locked: true,
 		})
 		for _, c := range x.servers {
-			if c.IsCoolify && c.ID != dst.ID {
+			if c.IsController && c.ID != dst.ID {
 				out = append(out, Rule{
-					ID: "protected-coolify-" + c.ID + "-" + dst.ID, Name: "SSH from Coolify servers",
+					ID: "protected-controller-" + c.ID + "-" + dst.ID, Name: "SSH from management servers",
 					Source: Endpoint{Type: EndpointServer, Value: c.ID}, Target: target,
 					Protocol: "tcp", Ports: ports, Path: PathIP, Locked: true,
 				})

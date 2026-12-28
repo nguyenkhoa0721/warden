@@ -324,7 +324,7 @@ func TestConfigurationIsRefused(t *testing.T) {
 		"agent url":        func(c *Config) { c.AgentURL = "http://hub.test:8443" },
 		"enroll address":   func(c *Config) { c.EnrollAddr = "a b; rm" },
 		"blind standby":    func(c *Config) { c.Standby = true },
-		"weak webhook":     func(c *Config) { c.CoolifySecret = "short" },
+		"weak webhook":     func(c *Config) { c.WebhookSecret = "short" },
 	} {
 		cfg := testConfig(t, socket, io.Discard)
 		change(&cfg)

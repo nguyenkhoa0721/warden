@@ -32,8 +32,8 @@ func (b *builder) showSources(targets []string, specs map[string]*wardenv1.Firew
 			protocol := strings.ToLower(strings.TrimPrefix(r.GetProtocol().String(), "PROTOCOL_"))
 			lines = append(lines, "Port "+strings.Join(ports, ",")+"/"+protocol+" open to: "+strings.Join(r.GetSourceCidrs(), ", "))
 		}
-		if from := specs[id].GetProtected().GetCoolifyCidrs(); len(from) > 0 {
-			lines = append(lines, "Keep SSH for Coolify from: "+strings.Join(from, ", "))
+		if from := specs[id].GetProtected().GetControllerCidrs(); len(from) > 0 {
+			lines = append(lines, "Keep SSH for management servers from: "+strings.Join(from, ", "))
 		}
 		if len(lines) == 0 {
 			continue

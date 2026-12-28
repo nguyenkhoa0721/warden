@@ -89,6 +89,7 @@ type Config struct {
 	Stream    *Broker
 	Terminals Terminals
 	Coolify   http.Handler // POST /api/v1/hooks/coolify/{secret}; optional
+	Deploys   http.Handler // POST /api/v1/hooks/deploy/{secret}; optional
 	MCP       http.Handler // /mcp and its OAuth paths; optional
 	UI        http.Handler // everything else; optional
 
@@ -262,6 +263,7 @@ func routeTable() []route {
 		long(get("/terminal/{id}", Operator, (*Server).terminal)),
 		long(get("/stream", Viewer, (*Server).stream)),
 		large(post("/hooks/coolify/{secret}", External, (*Server).coolify)),
+		large(post("/hooks/deploy/{secret}", External, (*Server).deployHook)),
 	}
 }
 

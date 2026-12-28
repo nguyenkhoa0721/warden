@@ -92,7 +92,7 @@ func serverView(v store.Server, m store.Sample, t gateway.Trusted) Server {
 	out := Server{ID: v.ID, Name: v.Name, Status: v.Status, GroupIDs: nonNil(v.GroupIDs), PublicIPs: public,
 		PrivateIPs: private, UnconfirmedIPs: nonNil(t.Unconfirmed), MeshIP: v.MeshIP, OS: v.OS, AgentVersion: v.AgentVersion,
 		LastSeenAt: timePtr(v.LastSeenAt), CPUPercent: m.CPU, DiskPercent: m.Disk, FirewallMode: v.FirewallMode,
-		IsRelay: v.IsRelay, IsCoolify: v.IsCoolify, TrapsEnabled: v.TrapsEnabled, SafeMode: v.SafeMode}
+		IsRelay: v.IsRelay, IsController: v.IsController, TrapsEnabled: v.TrapsEnabled, SafeMode: v.SafeMode}
 	if m.MemoryTotal > 0 {
 		out.MemoryPercent = m.MemoryUsed / m.MemoryTotal * 100
 	}
@@ -397,7 +397,7 @@ func (s *Service) UpdateServer(ctx context.Context, a Actor, id string, p Server
 		return ErrInvalid
 	}
 	if err := s.store.UpdateServer(ctx, id, store.ServerEdit{Name: p.Name, GroupIDs: p.GroupIDs,
-		PrivateNetwork: p.PrivateNetwork, IsCoolify: p.IsCoolify}); err != nil {
+		PrivateNetwork: p.PrivateNetwork, IsController: p.IsController}); err != nil {
 		return lookup(err)
 	}
 	// After the edit, so that addresses are judged in the network just chosen.
@@ -449,8 +449,8 @@ func (s *Service) DeleteServer(ctx context.Context, a Actor, id string) error {
 // deletable refuses to forget a server that other servers' firewalls or meshes
 // still name. Removing it there needs an approval, so that comes first.
 func (s *Service) deletable(ctx context.Context, v store.Server) error {
-	if v.IsCoolify {
-		return conflict("The server is marked as a Coolify host, and every firewall keeps a path in for it: unmark it first")
+	if v.IsController {
+		return conflict("The server is marked as a management server, and every firewall keeps a path in for it: unmark it first")
 	}
 	relays, err := s.store.Relays(ctx)
 	if err != nil {

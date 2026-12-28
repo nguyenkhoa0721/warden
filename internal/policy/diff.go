@@ -72,7 +72,7 @@ func Diff(f Fleet, old, next map[string]*wardenv1.FirewallSpec) []ServerDiff {
 		}{
 			{"hub", ap.GetHubCidrs(), bp.GetHubCidrs()},
 			{"admin addresses", ap.GetAdminCidrs(), bp.GetAdminCidrs()},
-			{"Coolify", ap.GetCoolifyCidrs(), bp.GetCoolifyCidrs()},
+			{"Coolify", ap.GetControllerCidrs(), bp.GetControllerCidrs()},
 		} {
 			for _, c := range list.until {
 				if !slices.Contains(list.from, c) {

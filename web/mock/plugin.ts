@@ -202,7 +202,7 @@ const detail = (sid: string): T.ServerDetail | undefined => {
         cpu_count: 4,
         memory_bytes: 8 * 1024 ** 3,
         has_docker: true,
-        has_coolify: s.is_coolify,
+        has_coolify: s.is_controller,
         conflicting_firewalls: '',
       },
       interfaces: [
@@ -414,7 +414,7 @@ const routes: [string, RegExp, Handler][] = [
     /^\/servers$/,
     ({ body }) => {
       const sid = id('srv')
-      db.servers.push({ ...db.servers[0]!, id: sid, name: body.name, status: 'pending', group_ids: body.group_ids, is_coolify: false })
+      db.servers.push({ ...db.servers[0]!, id: sid, name: body.name, status: 'pending', group_ids: body.group_ids, is_controller: false })
       return { server_id: sid, install_command: 'curl -fsSL https://warden.example.com/install.sh | sh -s -- --token MOCK-TOKEN', expires_at: ago(-15) }
     },
   ],
@@ -841,7 +841,7 @@ const noStepUp = ['quiet_start', 'quiet_end', 'cloudflare_zone_id'] // docs/api.
 const needsStepUp = (method: string, path: string, body: Body) =>
   (method !== 'GET' && path.startsWith('/ai/clients')) ||
   (method === 'DELETE' && path.startsWith('/servers/')) ||
-  (method === 'PATCH' && path.startsWith('/servers/') && ('confirm_ips' in body || 'is_coolify' in body)) ||
+  (method === 'PATCH' && path.startsWith('/servers/') && ('confirm_ips' in body || 'is_controller' in body)) ||
   (method === 'PATCH' && path.startsWith('/groups/')) ||
   (method === 'PUT' &&
     path === '/settings' &&

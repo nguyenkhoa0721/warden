@@ -12,7 +12,7 @@ import (
 type Snapshot struct {
 	Groups       []AppGroup
 	Databases    []Database
-	Coolify      *Coolify // nil when there is none
+	Controller   *Controller // nil when there is none
 	Certificates []Certificate
 }
 
@@ -47,10 +47,10 @@ type Replica struct {
 	Lag      time.Duration
 }
 
-// Coolify is the deploy server.
-type Coolify struct {
-	Alive        bool
-	LastBackupAt time.Time
+// Controller is a server whose tooling manages the others over SSH, such as a
+// deploy platform.
+type Controller struct {
+	Alive bool
 }
 
 // Certificate is a TLS certificate seen from outside.
@@ -141,13 +141,10 @@ func Readiness(s Snapshot, now time.Time) []Item {
 			}
 		})
 	}
-	if c := s.Coolify; c != nil {
-		check("coolify", "Coolify is running and has a recent backup", func() {
+	if c := s.Controller; c != nil {
+		check("controller", "The management server is running", func() {
 			if !c.Alive {
-				add("coolify:down", "danger", "Coolify does not respond", "Deployed apps keep running but cannot be deployed.", "Check the Coolify server.")
-			}
-			if stale(c.LastBackupAt, backupMaxAge) {
-				add("coolify:backup", "warning", "Coolify's configuration and SSH keys have not been backed up recently", when(c.LastBackupAt), "Turn on Coolify backups to a place off this machine.")
+				add("controller:down", "danger", "The management server does not respond", "Apps keep running, but what it manages cannot be changed from it.", "Check the management server.")
 			}
 		})
 	}

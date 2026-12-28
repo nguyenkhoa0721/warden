@@ -45,7 +45,8 @@ var settings = map[string]string{
 	"WARDEN_REPLICA_CONFIG":      "",
 	"WARDEN_REPLICA_DB":          "",
 	"WARDEN_LITESTREAM_BINARY":   "/usr/bin/litestream",
-	"WARDEN_COOLIFY_ADDR":        "",
+	"WARDEN_COOLIFY_ADDR":        "", // the earlier name of WARDEN_WEBHOOK_ADDR
+	"WARDEN_WEBHOOK_ADDR":        "",
 	"WARDEN_RECORD_TERMINALS":    "false",
 	"WARDEN_CLOUDFLARE_RANGES":   "true",
 }
@@ -266,8 +267,12 @@ func load(path string, environ []string) (*config, error) {
 	if a.AdminCIDRs, err = prefixes("WARDEN_ADMIN_CIDRS", get("WARDEN_ADMIN_CIDRS")); err != nil {
 		return nil, err
 	}
-	if a.CoolifyAddrs, err = prefixes("WARDEN_COOLIFY_ADDR", get("WARDEN_COOLIFY_ADDR")); err != nil {
-		return nil, err
+	for _, key := range []string{"WARDEN_WEBHOOK_ADDR", "WARDEN_COOLIFY_ADDR"} {
+		from, err := prefixes(key, get(key))
+		if err != nil {
+			return nil, err
+		}
+		a.WebhookAddrs = append(a.WebhookAddrs, from...)
 	}
 	for _, f := range fields(get("WARDEN_HUB_ADDRESSES")) {
 		ip, err := netip.ParseAddr(f)
@@ -301,8 +306,14 @@ func load(path string, environ []string) (*config, error) {
 	if a.PeerMasterKey, err = secret(dir, "peer-master-key"); err != nil {
 		return nil, err
 	}
-	if a.CoolifySecret, err = text(dir, "coolify-webhook-secret"); err != nil {
-		return nil, err
+	// The second name is the earlier one.
+	for _, name := range []string{"webhook-secret", "coolify-webhook-secret"} {
+		if a.WebhookSecret, err = text(dir, name); err != nil {
+			return nil, err
+		}
+		if a.WebhookSecret != "" {
+			break
+		}
 	}
 	if a.HeartbeatURL, err = text(dir, "heartbeat-url"); err != nil {
 		return nil, err

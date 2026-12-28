@@ -74,12 +74,12 @@ func sourceAddrs(src, dst *Server) []netip.Prefix {
 	return hostPrefixes(src.PublicIPs)
 }
 
-// coolifyAddrs is deliberately generous: losing Coolify's SSH costs more than
+// controllerAddrs is deliberately generous: losing a management server's SSH costs more than
 // allowing its other address.
-func (x *index) coolifyAddrs(dst *Server) []netip.Prefix {
+func (x *index) controllerAddrs(dst *Server) []netip.Prefix {
 	var out []netip.Prefix
 	for _, s := range x.servers {
-		if !s.IsCoolify || s.ID == dst.ID {
+		if !s.IsController || s.ID == dst.ID {
 			continue
 		}
 		out = append(out, sourceAddrs(s, dst)...)

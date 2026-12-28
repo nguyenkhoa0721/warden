@@ -42,7 +42,7 @@ func generate(next func(int) int, servers, rules int) (Fleet, []Rule) {
 		s := Server{
 			ID: fmt.Sprint("s", i), GroupIDs: []string{fmt.Sprint("g", next(4))},
 			PublicIPs: addrs(), PrivateIPs: addrs(), EgressIPs: addrs(),
-			PrivateNetwork: []string{"", "a", "b"}[next(3)], IsCoolify: next(10) == 0,
+			PrivateNetwork: []string{"", "a", "b"}[next(3)], IsController: next(10) == 0,
 			Mode: wardenv1.FirewallMode(next(3)),
 		}
 		if next(4) > 0 {

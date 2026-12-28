@@ -111,7 +111,7 @@ func (g *Gateway) Fleet(ctx context.Context) (policy.Fleet, []store.Server, erro
 		}
 		p := policy.Server{
 			ID: s.ID, Name: s.Name, GroupIDs: s.GroupIDs, PublicIPs: t.Public, PrivateIPs: t.Private,
-			EgressIPs: t.Egress, PrivateNetwork: s.PrivateNetwork, SSHPort: s.SSHPort, IsCoolify: s.IsCoolify, Mode: mode,
+			EgressIPs: t.Egress, PrivateNetwork: s.PrivateNetwork, SSHPort: s.SSHPort, IsController: s.IsController, Mode: mode,
 		}
 		if slices.ContainsFunc(relays, func(r store.Relay) bool { return r.ServerID == s.ID && r.Enabled }) {
 			p.RelayPort = RelayPort

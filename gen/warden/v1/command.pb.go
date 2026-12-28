@@ -1092,11 +1092,11 @@ func (x *PortRange) GetLast() uint32 {
 
 // Access an agent refuses to lose, whatever the rules say.
 type ProtectedAccess struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	HubCidrs     []string               `protobuf:"bytes,1,rep,name=hub_cidrs,json=hubCidrs,proto3" json:"hub_cidrs,omitempty"`
-	AdminCidrs   []string               `protobuf:"bytes,2,rep,name=admin_cidrs,json=adminCidrs,proto3" json:"admin_cidrs,omitempty"`
-	CoolifyCidrs []string               `protobuf:"bytes,3,rep,name=coolify_cidrs,json=coolifyCidrs,proto3" json:"coolify_cidrs,omitempty"`
-	SshPort      uint32                 `protobuf:"varint,4,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	HubCidrs        []string               `protobuf:"bytes,1,rep,name=hub_cidrs,json=hubCidrs,proto3" json:"hub_cidrs,omitempty"`
+	AdminCidrs      []string               `protobuf:"bytes,2,rep,name=admin_cidrs,json=adminCidrs,proto3" json:"admin_cidrs,omitempty"`
+	ControllerCidrs []string               `protobuf:"bytes,3,rep,name=controller_cidrs,json=controllerCidrs,proto3" json:"controller_cidrs,omitempty"`
+	SshPort         uint32                 `protobuf:"varint,4,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	// The other servers' addresses. They can never be banned, but this opens
 	// nothing: only a rule does.
 	ServerCidrs   []string `protobuf:"bytes,5,rep,name=server_cidrs,json=serverCidrs,proto3" json:"server_cidrs,omitempty"`
@@ -1148,9 +1148,9 @@ func (x *ProtectedAccess) GetAdminCidrs() []string {
 	return nil
 }
 
-func (x *ProtectedAccess) GetCoolifyCidrs() []string {
+func (x *ProtectedAccess) GetControllerCidrs() []string {
 	if x != nil {
-		return x.CoolifyCidrs
+		return x.ControllerCidrs
 	}
 	return nil
 }
@@ -3520,12 +3520,12 @@ const file_warden_v1_command_proto_rawDesc = "" +
 	"\fsource_cidrs\x18\x05 \x03(\tR\vsourceCidrs\"5\n" +
 	"\tPortRange\x12\x14\n" +
 	"\x05first\x18\x01 \x01(\rR\x05first\x12\x12\n" +
-	"\x04last\x18\x02 \x01(\rR\x04last\"\xb2\x01\n" +
+	"\x04last\x18\x02 \x01(\rR\x04last\"\xb8\x01\n" +
 	"\x0fProtectedAccess\x12\x1b\n" +
 	"\thub_cidrs\x18\x01 \x03(\tR\bhubCidrs\x12\x1f\n" +
 	"\vadmin_cidrs\x18\x02 \x03(\tR\n" +
-	"adminCidrs\x12#\n" +
-	"\rcoolify_cidrs\x18\x03 \x03(\tR\fcoolifyCidrs\x12\x19\n" +
+	"adminCidrs\x12)\n" +
+	"\x10controller_cidrs\x18\x03 \x03(\tR\x0fcontrollerCidrs\x12\x19\n" +
 	"\bssh_port\x18\x04 \x01(\rR\asshPort\x12!\n" +
 	"\fserver_cidrs\x18\x05 \x03(\tR\vserverCidrs\"~\n" +
 	"\rApplyFirewall\x12+\n" +

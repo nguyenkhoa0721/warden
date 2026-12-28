@@ -22,7 +22,7 @@ describe('fleet map', () => {
     disk_percent: 5,
     firewall_mode: 'enforce',
     is_relay: false,
-    is_coolify: false,
+    is_controller: false,
     traps_enabled: false,
     safe_mode: false,
     unconfirmed_ips: [],

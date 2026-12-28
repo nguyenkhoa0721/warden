@@ -136,7 +136,7 @@ export function ServerNode({
 }) {
   const t = useT()
   const h = health(server, incidents)
-  const tags = [server.is_coolify ? 'Coolify' : '', server.is_relay ? t('srv.relay') : ''].filter(Boolean)
+  const tags = [server.is_controller ? t('srv.controller') : '', server.is_relay ? t('srv.relay') : ''].filter(Boolean)
   return (
     <Link
       to={`/servers/${enc(server.id)}`}

@@ -205,6 +205,7 @@ func (n *node) build(ctx context.Context) error {
 	if !n.standby {
 		if n.integrations.receiver != nil {
 			apiConfig.Coolify = n.integrations.receiver
+			apiConfig.Deploys = n.integrations.deploys
 		}
 		server, err := mcp.New(mcp.Config{Ops: n.ops, Clients: n.store, PublicURL: cfg.PublicURL,
 			AllowFrom: n.mayUseMCP, Version: version.Version, Log: logger(a.log, "mcp"), Now: cfg.Now})

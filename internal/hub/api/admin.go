@@ -187,7 +187,15 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) coolify(w http.ResponseWriter, r *http.Request) error {
-	if s.cfg.Coolify == nil {
+	return webhook(s.cfg.Coolify, w, r)
+}
+
+func (s *Server) deployHook(w http.ResponseWriter, r *http.Request) error {
+	return webhook(s.cfg.Deploys, w, r)
+}
+
+func webhook(h http.Handler, w http.ResponseWriter, r *http.Request) error {
+	if h == nil {
 		return ops.ErrNotFound
 	}
 	// The receiver checks the sender's address, which behind a proxy is in the
@@ -195,6 +203,6 @@ func (s *Server) coolify(w http.ResponseWriter, r *http.Request) error {
 	if ip := info(r.Context()).ip; ip.IsValid() {
 		r.RemoteAddr = netipPort(ip)
 	}
-	s.cfg.Coolify.ServeHTTP(w, r)
+	h.ServeHTTP(w, r)
 	return nil
 }

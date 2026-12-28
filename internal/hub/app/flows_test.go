@@ -100,7 +100,7 @@ func TestAIClientTokensEndWithRevocation(t *testing.T) {
 
 func TestCoolifyWebhookRecordsChanges(t *testing.T) {
 	const secret = "coolify-webhook-secret-for-tests"
-	h := startHub(t, func(c *Config) { c.CoolifySecret, c.CoolifyAddrs = secret, []netip.Prefix{loopback} })
+	h := startHub(t, func(c *Config) { c.WebhookSecret, c.WebhookAddrs = secret, []netip.Prefix{loopback} })
 	owner := h.browser()
 	owner.setup(h.code, "An")
 	payload := []byte(`{"event":"deployment_success","application_name":"shop","deployment_uuid":"d1"}`)

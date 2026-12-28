@@ -2,7 +2,7 @@
 // on and off.
 //
 // It owns two files under /etc/crowdsec and nothing else, in particular
-// nothing of Coolify or Traefik. File formats follow docs.crowdsec.net
+// nothing of the proxy in front of the apps. File formats follow docs.crowdsec.net
 // (AppSec configuration, hooks, and the appsec data source).
 package appsec
 
@@ -229,7 +229,7 @@ func (m *Manager) Set(ctx context.Context, mode wardenv1.AppSecMode) (string, er
 func Instructions(address string) string {
 	return "AppSec listens on " + address + ". Traefik does not use it until you do this once:\n" +
 		"1. On this server: cscli bouncers add traefik\n" +
-		"2. In Coolify, Server > Proxy, add the Traefik plugin github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin to the static configuration.\n" +
+		"2. Add the plugin github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin to Traefik's static configuration.\n" +
 		"3. In the dynamic configuration add a middleware with crowdsecAppsecEnabled: true, crowdsecAppsecHost: " + address +
 		", and crowdsecLapiKey set to the key from step 1, then attach it to your entry point.\n" +
 		"Set crowdsecAppsecUnreachableBlock and crowdsecAppsecFailureBlock to false, or every request is refused when CrowdSec is down."

@@ -213,14 +213,30 @@ sudo systemctl reset-failed warden-agent && sudo systemctl start warden-agent
 
 `systemctl restart` also counts toward the limit of 3 crashes; if it is refused, run `reset-failed` first.
 
-## Enable AppSec with Coolify's Traefik
+## Report deploys to the timeline
+
+This is optional. Any deploy tool, CI pipeline or script can tell the hub that something changed.
+
+1. Put a secret of at least 24 characters in the hub credential `webhook-secret` (`openssl rand -hex 24`) and restart the hub.
+2. Name the addresses allowed to call in `WARDEN_WEBHOOK_ADDR` (addresses or CIDRs). The addresses of servers marked “manages the others” are allowed too. The sender must reach the hub from a stable address.
+3. Send a `POST` with JSON:
+
+```bash
+curl -fsS -X POST https://<hub>/api/v1/hooks/deploy/<secret> -d '{"event":"deployment_success","application_name":"api","commit":"abc123","author":"ci"}'
+```
+
+`event` is one of `deployment_success`, `deployment_failed`, `status_changed`, `container_restarted`, `restart_limit_reached`, `server_reachable` or `server_unreachable`. Optional fields: `application_name`, `environment`, `fqdn`, `commit`, `commit_message`, `author`, `deployment_uuid` (a resend with the same body and ID is ignored for 5 minutes).
+
+Coolify users point its webhook notification at `/api/v1/hooks/coolify/<secret>` instead, and may add the Coolify URL and API token in Settings so that commits are filled in. The earlier names `coolify-webhook-secret` and `WARDEN_COOLIFY_ADDR` still work.
+
+## Enable AppSec with Traefik
 
 CrowdSec's AppSec filters web requests, and it is **off by default**. Turn it on in the UI (log only first, block later). Warden does not change Traefik; you do this once, by hand.
 
 In log-only mode, see which requests match the rules with `sudo cscli alerts list --kind waf`. CrowdSec's logs and metrics still say "block" for them, even though the requests are let through. Check these steps against the plugin's page before you start.
 
 1. On the server: `sudo cscli bouncers add traefik`, and keep the key. The UI shows the AppSec address (the IP of `docker0`, port 7422).
-2. In Coolify → Server → Proxy, add these to Traefik's `command`:
+2. Add these to Traefik's `command` (in Coolify: Server → Proxy):
    ```
    - '--experimental.plugins.bouncer.modulename=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin'
    - '--experimental.plugins.bouncer.version=<latest version>'

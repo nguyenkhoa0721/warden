@@ -159,7 +159,7 @@ func (b *builder) rollout(cur store.PolicyVersion, before, after []store.PathMig
 		switch {
 		case v.Status != store.ServerOnline:
 			return 2
-		case v.IsCoolify:
+		case v.IsController:
 			return 1
 		}
 		return 0

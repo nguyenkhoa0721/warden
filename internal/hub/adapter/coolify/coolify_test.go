@@ -146,3 +146,32 @@ func TestClient(t *testing.T) {
 		t.Error("plain http accepted")
 	}
 }
+
+// Another tool's report is worded without Coolify and keeps its commit.
+func TestReceiverPlain(t *testing.T) {
+	var got []coolify.Change
+	h, err := coolify.NewReceiver(coolify.ReceiverConfig{
+		Secret: secret, Plain: true,
+		Allowed: func(netip.Addr) bool { return true },
+		Sink: func(_ context.Context, c coolify.Change) error {
+			got = append(got, c)
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/api/v1/hooks/deploy/{secret}", h)
+	body := `{"event":"deployment_success","application_name":"api","commit":"abc123","author":"ann"}`
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/hooks/deploy/"+secret, strings.NewReader(body)))
+	if w.Code != 204 || len(got) != 1 {
+		t.Fatal(w.Code, got)
+	}
+	c := got[0]
+	if c.Title != "Deployment succeeded" || c.Attributes["commit"] != "abc123" || c.Attributes["author"] != "ann" ||
+		c.Attributes["coolify_event"] != "" {
+		t.Errorf("%q %v", c.Title, c.Attributes)
+	}
+}

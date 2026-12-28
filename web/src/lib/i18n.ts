@@ -173,8 +173,9 @@ const messages = {
   'srv.confirmIp': 'Confirm address {ip}',
   'srv.privateNetwork': 'Provider private network',
   'srv.privateNetworkHelp': 'Give servers that reach each other on private IPs the same name. Leave blank if none.',
-  'srv.isCoolify': 'This is the Coolify server',
-  'srv.isCoolifyHelp': 'SSH from it to the other servers is always kept open.',
+  'srv.isController': 'This server manages the others over SSH',
+  'srv.isControllerHelp': 'For a deploy panel, configuration tool or CI runner. SSH from it to the other servers is always kept open.',
+  'srv.controller': 'Manages others',
   'srv.nextStep': 'When the command has finished, open the server to confirm its addresses.',
   'srv.next': 'Next: confirm addresses',
 
@@ -208,7 +209,7 @@ const messages = {
   'apr.done': 'Mark as done',
   'apr.manual': 'Do this by hand on the server',
   'apr.how.ssh_key.remove':
-    'SSH to the server, open the authorized_keys of the user named in the proposal and delete the line with that key. Keep the key Coolify uses. Test a new login before closing your session.',
+    'SSH to the server, open the authorized_keys of the user named in the proposal and delete the line with that key. Keep any key your deploy or configuration tool uses. Test a new login before closing your session.',
   'apr.how.job.remove':
     'SSH to the server and find the job in the user’s crontab, in /etc/cron.d or among systemd timers. Read it first, then delete or disable it.',
   'apr.how.packages.update':
@@ -224,7 +225,7 @@ const messages = {
   'host.cpu_count': 'CPUs',
   'host.memory_bytes': 'Memory',
   'host.has_docker': 'Docker',
-  'host.has_coolify': 'Coolify',
+  'host.has_coolify': 'Deploy platform',
   'host.conflicting_firewalls': 'Other firewalls running',
 
   'set.f.webhook_secret': 'Webhook signing secret',
@@ -667,9 +668,9 @@ const messages = {
   'fw.restBlocked': 'Connections no rule allows are blocked.',
   'fw.addRule': 'Add rule',
   'fw.template': 'Templates',
-  'fw.tplWeb': 'Coolify web server',
+  'fw.tplWeb': 'Web server',
   'fw.tplDb': 'Internal database',
-  'fw.tplCoolify': 'Coolify control server',
+  'fw.tplPanel': 'Management panel',
   'fw.locked': 'Locked',
   'fw.draft': 'There are unapplied changes.',
   'fw.discard': 'Discard changes',
@@ -838,8 +839,8 @@ const messages = {
   'set.f.email_to': 'Alert recipient email',
   'set.f.quiet_start': 'Quiet hours from',
   'set.f.quiet_end': 'Quiet hours to',
-  'set.f.coolify_url': 'Coolify URL',
-  'set.f.coolify_token': 'Coolify API token',
+  'set.f.coolify_url': 'Coolify URL (optional)',
+  'set.f.coolify_token': 'Coolify API token (optional, adds commits to deploys)',
   'set.f.cloudflare_token': 'Cloudflare API token',
   'set.f.cloudflare_zone_id': 'Cloudflare zone ID',
 

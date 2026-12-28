@@ -112,7 +112,7 @@ message PortRange {
 message ProtectedAccess {
   repeated string hub_cidrs = 1;
   repeated string admin_cidrs = 2;
-  repeated string coolify_cidrs = 3;
+  repeated string controller_cidrs = 3;
   uint32 ssh_port = 4;
   // The other servers' addresses. They can never be banned, but this opens
   // nothing: only a rule does.

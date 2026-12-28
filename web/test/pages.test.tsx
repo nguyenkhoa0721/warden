@@ -26,7 +26,7 @@ const server = (over: object = {}) => ({
   disk_percent: 1,
   firewall_mode: 'observe',
   is_relay: false,
-  is_coolify: false,
+  is_controller: false,
   traps_enabled: false,
   safe_mode: false,
   unconfirmed_ips: ['192.0.2.141'],

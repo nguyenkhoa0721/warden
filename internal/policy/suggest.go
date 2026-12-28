@@ -129,7 +129,7 @@ func Suggest(observations []Observation, f Fleet) []Suggestion {
 		}
 		ssh := o.Protocol == "tcp" && o.Port == sshPort(dst)
 		if src := owner[source]; src != nil {
-			if src.ID == dst.ID || (ssh && src.IsCoolify) {
+			if src.ID == dst.ID || (ssh && src.IsController) {
 				continue
 			}
 			k.source = Endpoint{Type: EndpointServer, Value: src.ID}
@@ -311,7 +311,7 @@ func Simulate(observations []Observation, specs map[string]*wardenv1.FirewallSpe
 		}
 		s := cache[o.ServerID]
 		if s == nil {
-			s = &server{ssh: slices.Concat(parseAll(spec.GetProtected().GetAdminCidrs()), parseAll(spec.GetProtected().GetCoolifyCidrs()))}
+			s = &server{ssh: slices.Concat(parseAll(spec.GetProtected().GetAdminCidrs()), parseAll(spec.GetProtected().GetControllerCidrs()))}
 			for _, r := range spec.GetRules() {
 				s.rules = append(s.rules, compiled{r, parseAll(r.GetSourceCidrs())})
 			}

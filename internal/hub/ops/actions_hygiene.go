@@ -61,8 +61,8 @@ func (b *builder) packagesUpdate(params json.RawMessage) error {
 		b.add(stageOf(i, len(ids)), id, n)
 		b.note(id, []string{what}, nil)
 		b.warn("warning", id, "Services may restart while packages are updated on "+v.Name)
-		if v.IsCoolify {
-			b.warn("warning", id, v.Name+" is a Coolify host, so containers and deploys may be interrupted")
+		if v.IsController {
+			b.warn("warning", id, v.Name+" is a management server, so containers and deploys may be interrupted")
 		}
 	}
 	count := "all pending security updates"

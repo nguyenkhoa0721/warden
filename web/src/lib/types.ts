@@ -27,7 +27,7 @@ export interface Server {
   disk_percent: number
   firewall_mode: string
   is_relay: boolean
-  is_coolify: boolean
+  is_controller: boolean
   traps_enabled: boolean
   safe_mode: boolean
   not_following?: boolean

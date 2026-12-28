@@ -25,8 +25,10 @@ People only work in the web UI. The engines underneath (CrowdSec, nftables, Wire
 
 ### Out of scope
 
-- Deploying apps, managing containers, domains, SSL: Coolify does this.
-- Scanning CVEs in images: Coolify Image Scanning does this.
+- Deploying apps, managing containers, domains, SSL: the deploy tool you already use does this.
+- Scanning CVEs in images: an image scanner does this.
+
+Warden is not tied to a vendor. Where this document says Coolify, it is the example this fleet uses: the product itself speaks of a management server (one that manages the others over SSH) and of a deploy webhook that any tool can call.
 - Defending against DDoS that saturates bandwidth: software on the VPS cannot do this (see [section 8.3](#83-what-ddos-protection-can-and-cannot-do)).
 - Windows servers, Kubernetes, several customers on one hub.
 
@@ -471,7 +473,7 @@ One shared timeline for all changes, to answer the first question when something
 
 | Source | Change |
 |---|---|
-| Coolify's notification webhook | Deploy result; adds the person who did it and the commit if the payload or API provides them. The webhook only accepts requests from Coolify's IPs, through a URL that contains a secret |
+| Deploy webhook (any tool; Coolify's notifications have their own path) | Deploy result; adds the person who did it and the commit if the payload or API provides them. The webhook only accepts requests from allowed addresses and management servers, through a URL that contains a secret |
 | Docker events | Containers created, stopped, restarted, image changed. Still works when Coolify dies |
 | Warden | Firewall changes, path switches, approved proposals, hub changes |
 | System | Package updates, reboots, service, user and cron changes |
@@ -631,7 +633,7 @@ The UI has an **AI schedule** section, by default once a day. Warden does not fi
 Requirements:
 
 - Every setting can be made in the UI; no file editing needed.
-- New users can start straight away thanks to templates: "Coolify web server", "Internal database", "Main Coolify server".
+- New users can start straight away thanks to templates: "Web server", "Internal database", "Management panel".
 - Usable on a phone, at least for viewing incidents and approving.
 - English only.
 - Dark by default, with a light theme. The look sits between Linear and Railway: a quiet side menu with quick search (⌘K), a thin bar with the title and actions of the open view, compact rows, cards on a flat background, and the facts about a record in a column beside it. Violet is the one accent colour. The fleet is shown as a list or as a map, a dotted canvas with server cards joined by lines. Red, amber and green mean state only, and always come with an icon or words.
@@ -819,7 +821,7 @@ A durable Warden does not make the apps durable. Warden **checks and reminds**; 
 | Web/app | At least 2 servers, from different providers if possible, with a load balancer that runs health checks | A group with only 1 server raises a warning |
 | Database | 1 primary, 1 replica on another machine, backups kept off-site | Replica lag, backup age |
 | Backups | 3 copies, 2 places, 1 copy with another provider | More than 26 hours without a new copy; no restore tested in 30 days |
-| Coolify | Configuration and SSH keys backed up off-site. Deployed apps keep running when Coolify dies | Coolify is alive, age of the latest backup |
+| Management server | Configuration and SSH keys backed up off-site. Apps keep running when it dies | It is alive |
 | DNS, SSL | Lower the TTL before a switch is needed; SSL renews automatically | Certificate has less than 14 days left |
 
 - The **Readiness** screen shows single points of failure for each group, with how to fix them.
