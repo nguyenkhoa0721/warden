@@ -26,6 +26,8 @@ var rules = map[string]api.Access{
 	"GET /servers/{id}/metrics": api.Viewer, "GET /servers/{id}/containers": api.Viewer,
 	"GET /servers/{id}/processes": api.Viewer, "GET /servers/{id}/logins": api.Viewer,
 	"GET /servers/{id}/files": api.Viewer, "GET /servers/{id}/jobs": api.Viewer,
+	"GET /servers/{id}/checks/{name}": api.Viewer, "POST /servers/{id}/checks/{name}": api.Operator,
+	"GET /terminal-recordings": api.Owner, "GET /terminal-recordings/{id}": api.Owner,
 	"GET /groups": api.Viewer, "POST /groups": api.Operator, "PATCH /groups/{id}": api.Operator,
 	"DELETE /groups/{id}": api.Operator,
 	"GET /incidents":      api.Viewer, "GET /incidents/{id}": api.Viewer,

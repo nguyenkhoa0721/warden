@@ -10,10 +10,16 @@ func ruleAuthorizedKey() Rule {
 				return Finding{}, false
 			}
 			user, key := in.attr(core.AttrUser), in.attr(core.AttrFingerprint)
+			actions := []Action{isolate(in.ServerID)}
+			if ValidSSHKey(user, key) {
+				actions = append([]Action{{"ssh_key.remove", "Remove SSH key", map[string]any{
+					"server_id": in.ServerID, "user": user, "fingerprint": key,
+				}}}, actions...)
+			}
 			return Finding{
 				Subject: user + ":" + key,
 				Title:   "New SSH key added for user " + quote(user),
-				Actions: []Action{isolate(in.ServerID)},
+				Actions: actions,
 			}, true
 		},
 		Must:    []Example{{Name: "key added", Event: ev(core.EventAuthorizedKeyAdded, "root", core.AttrUser, "root")}},

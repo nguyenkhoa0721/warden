@@ -18,7 +18,10 @@ const (
 	commandTTL = time.Hour
 	// Isolation must reach a server whenever it comes back that day.
 	isolationTTL = 24*time.Hour - time.Minute
-	approvalTTL  = 5 * time.Minute
+	// An agent may take 30 minutes to install packages, and the last of three
+	// stages waits for both before it.
+	packagesTTL = 3 * time.Hour
+	approvalTTL = 5 * time.Minute
 	// maxPendingApprovals bounds what one person can leave unsigned.
 	maxPendingApprovals = 20
 )
@@ -271,6 +274,9 @@ var builders = map[string]func(*builder, json.RawMessage) error{
 	"traps.set":         (*builder).trapsSet,
 	"appsec.set":        (*builder).appSec,
 	"agent.update":      (*builder).agentUpdate,
+	"packages.update":   (*builder).packagesUpdate,
+	"ssh_key.remove":    (*builder).sshKeyRemove,
+	"job.remove":        (*builder).jobRemove,
 	"hub.trust_standby": (*builder).trustStandby,
 	"hub.lead":          (*builder).hubLead,
 	"terminal.open":     (*builder).terminal,

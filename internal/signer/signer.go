@@ -268,7 +268,8 @@ func mayApprove(role Role, cmd *wardenv1.Command) bool {
 			*wardenv1.Command_IsolateServer, *wardenv1.Command_ReleaseIsolation,
 			*wardenv1.Command_BlockIsolatedPeer, *wardenv1.Command_ReleaseIsolatedPeer,
 			*wardenv1.Command_SetTraps, *wardenv1.Command_SetAppSec,
-			*wardenv1.Command_SyncBans:
+			*wardenv1.Command_SyncBans, *wardenv1.Command_UpdatePackages,
+			*wardenv1.Command_RemoveSshKey, *wardenv1.Command_RemoveJob:
 			return true
 		}
 	}

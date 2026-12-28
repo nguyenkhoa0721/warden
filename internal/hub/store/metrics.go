@@ -46,6 +46,11 @@ type Series struct {
 	NetRx             []float64
 	NetTx             []float64
 	Load1             []float64
+	Swap              []float64 // bytes
+	DiskRead          []float64 // bytes per second
+	DiskWrite         []float64
+	Steal             []float64 // percent
+	Inodes            []float64 // percent used of the fullest mount
 }
 
 const metricValues = `cpu, steal, load1, mem_used, mem_total, swap_used, disk_pct, inodes_pct, disk_read, disk_write, net_rx, net_tx`
@@ -213,7 +218,8 @@ func metricsTable(span time.Duration) (string, int) {
 }
 
 func seriesQuery(table string) string {
-	return `SELECT at, cpu, CASE WHEN mem_total > 0 THEN 100.0 * mem_used / mem_total ELSE 0 END, disk_pct, net_rx, net_tx, load1
+	return `SELECT at, cpu, CASE WHEN mem_total > 0 THEN 100.0 * mem_used / mem_total ELSE 0 END, disk_pct, net_rx, net_tx, load1,
+		swap_used, disk_read, disk_write, steal, inodes_pct
 		FROM ` + table + ` WHERE server_id = ? AND at >= ? AND at <= ? ORDER BY at`
 }
 
@@ -237,8 +243,8 @@ func (s *Store) QueryMetrics(ctx context.Context, serverID string, from, to time
 	defer rows.Close()
 	for rows.Next() {
 		var at int64
-		var cpu, memory, disk, rx, tx, load float64
-		if err := rows.Scan(&at, &cpu, &memory, &disk, &rx, &tx, &load); err != nil {
+		var cpu, memory, disk, rx, tx, load, swap, read, write, steal, inodes float64
+		if err := rows.Scan(&at, &cpu, &memory, &disk, &rx, &tx, &load, &swap, &read, &write, &steal, &inodes); err != nil {
 			return Series{}, wrap("query metrics", err)
 		}
 		out.At = append(out.At, time.Unix(at, 0).UTC())
@@ -248,6 +254,11 @@ func (s *Store) QueryMetrics(ctx context.Context, serverID string, from, to time
 		out.NetRx = append(out.NetRx, rx)
 		out.NetTx = append(out.NetTx, tx)
 		out.Load1 = append(out.Load1, load)
+		out.Swap = append(out.Swap, swap)
+		out.DiskRead = append(out.DiskRead, read)
+		out.DiskWrite = append(out.DiskWrite, write)
+		out.Steal = append(out.Steal, steal)
+		out.Inodes = append(out.Inodes, inodes)
 	}
 	return out, wrap("query metrics", rows.Err())
 }

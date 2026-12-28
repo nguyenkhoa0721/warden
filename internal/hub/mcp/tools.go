@@ -153,11 +153,6 @@ func propose(name, desc, action string, fields []string, params ...param) *tool 
 		}}
 }
 
-func manual(name, desc, action string, target param) *tool {
-	return propose(name, desc+" Warden cannot do it itself: the person gets instructions.", action,
-		[]string{"server_id", "target"}, serverID, target.need())
-}
-
 func (t *tool) wholeFleet() *tool { t.fleet = true; return t }
 
 func act(name, desc string, destructive bool, run func(context.Context, Ops, ops.Actor, args) (any, error), params ...param) *tool {

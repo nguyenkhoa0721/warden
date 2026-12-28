@@ -221,6 +221,7 @@ type Config struct {
 	Defence     Defence
 	Alerts      Alerts
 	RestoreTest RestoreTest
+	Recordings  Recordings
 	// Disk reads the room left for the hub's state; nil skips the check.
 	Disk func() (DiskSpace, error)
 
@@ -248,6 +249,7 @@ type Service struct {
 	terminals map[string]*terminal
 	held      map[string]heldTakeover // takeover approvals, never stored
 	quotaMu   sync.Mutex
+	checkMu   sync.Mutex // one check of a kind at a time
 	work      sync.WaitGroup
 }
 

@@ -69,6 +69,25 @@ func (s *Store) DeleteProbe(ctx context.Context, id string) error {
 	return wrap("delete probe history", err)
 }
 
+// Probe returns one target without its results.
+func (s *Store) Probe(ctx context.Context, id string) (Probe, error) {
+	var p Probe
+	var created int64
+	err := s.core.r.QueryRowContext(ctx, `SELECT id, name, kind, address, expect_status, created_at FROM probes WHERE id = ?`, id).
+		Scan(&p.ID, &p.Name, &p.Kind, &p.Address, &p.ExpectStatus, &created)
+	p.CreatedAt = fromMS(created)
+	return p, wrap("get probe", err)
+}
+
+// RecentProbeResults returns a probe's last results, newest first.
+func (s *Store) RecentProbeResults(ctx context.Context, probeID string, limit int) ([]ProbeResult, error) {
+	if s.metrics.r == nil {
+		return nil, nil
+	}
+	out, err := s.probeResults(ctx, probeID, time.Time{}, min(max(limit, 1), probeHistory))
+	return out, wrap("list recent probe results", err)
+}
+
 // Probes returns every target with its last result, ordered by name.
 func (s *Store) Probes(ctx context.Context) ([]Probe, error) {
 	out, err := collect(ctx, s.core.r, func(r scanner) (Probe, error) {

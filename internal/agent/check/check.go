@@ -26,6 +26,8 @@ const (
 	PendingUpdates   = "pending_updates"
 	DockerExposure   = "docker_exposure"
 	ListeningPorts   = "listening_ports"
+	SSHKeys          = "ssh_keys"
+	WAFRequests      = "waf_requests"
 )
 
 // Finding levels, mildest first. A result is OK when nothing is above info.
@@ -101,6 +103,8 @@ var checks = map[string]check{
 	PendingUpdates:   {2 * time.Minute, (*Runner).pendingUpdates},
 	DockerExposure:   {time.Minute, (*Runner).dockerExposure},
 	ListeningPorts:   {time.Minute, (*Runner).listeningPorts},
+	SSHKeys:          {time.Minute, (*Runner).sshKeys},
+	WAFRequests:      {time.Minute, (*Runner).wafRequests},
 }
 
 // Names returns the checks in alphabetical order.
@@ -129,7 +133,12 @@ func New(o Options) *Runner {
 	}
 	if o.Command == nil {
 		o.Command = func(ctx context.Context, program string, args ...string) ([]byte, error) {
-			return watch.Output(ctx, 2*time.Minute, 2<<20, program, args...)
+			// Room for a full page of alerts with their events.
+			limit := 2 << 20
+			if program == cscli {
+				limit = maxAlertBytes
+			}
+			return watch.Output(ctx, 2*time.Minute, limit, program, args...)
 		}
 	}
 	return &Runner{o: o, busy: make(chan struct{}, 1)}

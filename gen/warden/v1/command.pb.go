@@ -372,6 +372,9 @@ type Command struct {
 	//	*Command_ReleaseIsolatedPeer
 	//	*Command_BlockIsolatedPeer
 	//	*Command_SetAppSec
+	//	*Command_UpdatePackages
+	//	*Command_RemoveSshKey
+	//	*Command_RemoveJob
 	Body          isCommand_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -679,6 +682,33 @@ func (x *Command) GetSetAppSec() *SetAppSec {
 	return nil
 }
 
+func (x *Command) GetUpdatePackages() *UpdatePackages {
+	if x != nil {
+		if x, ok := x.Body.(*Command_UpdatePackages); ok {
+			return x.UpdatePackages
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetRemoveSshKey() *RemoveSshKey {
+	if x != nil {
+		if x, ok := x.Body.(*Command_RemoveSshKey); ok {
+			return x.RemoveSshKey
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetRemoveJob() *RemoveJob {
+	if x != nil {
+		if x, ok := x.Body.(*Command_RemoveJob); ok {
+			return x.RemoveJob
+		}
+	}
+	return nil
+}
+
 type isCommand_Body interface {
 	isCommand_Body()
 }
@@ -781,6 +811,18 @@ type Command_SetAppSec struct {
 	SetAppSec *SetAppSec `protobuf:"bytes,56,opt,name=set_app_sec,json=setAppSec,proto3,oneof"`
 }
 
+type Command_UpdatePackages struct {
+	UpdatePackages *UpdatePackages `protobuf:"bytes,57,opt,name=update_packages,json=updatePackages,proto3,oneof"`
+}
+
+type Command_RemoveSshKey struct {
+	RemoveSshKey *RemoveSshKey `protobuf:"bytes,58,opt,name=remove_ssh_key,json=removeSshKey,proto3,oneof"`
+}
+
+type Command_RemoveJob struct {
+	RemoveJob *RemoveJob `protobuf:"bytes,59,opt,name=remove_job,json=removeJob,proto3,oneof"`
+}
+
 func (*Command_SyncBans) isCommand_Body() {}
 
 func (*Command_FreezeWorkload) isCommand_Body() {}
@@ -828,6 +870,12 @@ func (*Command_ReleaseIsolatedPeer) isCommand_Body() {}
 func (*Command_BlockIsolatedPeer) isCommand_Body() {}
 
 func (*Command_SetAppSec) isCommand_Body() {}
+
+func (*Command_UpdatePackages) isCommand_Body() {}
+
+func (*Command_RemoveSshKey) isCommand_Body() {}
+
+func (*Command_RemoveJob) isCommand_Body() {}
 
 // The whole desired state for one server. Never a diff.
 type FirewallSpec struct {
@@ -3258,6 +3306,157 @@ func (x *SetAppSec) GetMode() AppSecMode {
 	return AppSecMode_APP_SEC_MODE_UNSPECIFIED
 }
 
+// UpdatePackages installs security updates the agent itself finds pending.
+type UpdatePackages struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Packages      []string               `protobuf:"bytes,1,rep,name=packages,proto3" json:"packages,omitempty"` // narrows the pending set; empty installs all of it
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePackages) Reset() {
+	*x = UpdatePackages{}
+	mi := &file_warden_v1_command_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePackages) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePackages) ProtoMessage() {}
+
+func (x *UpdatePackages) ProtoReflect() protoreflect.Message {
+	mi := &file_warden_v1_command_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePackages.ProtoReflect.Descriptor instead.
+func (*UpdatePackages) Descriptor() ([]byte, []int) {
+	return file_warden_v1_command_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *UpdatePackages) GetPackages() []string {
+	if x != nil {
+		return x.Packages
+	}
+	return nil
+}
+
+// RemoveSshKey takes one key out of a user's authorized_keys files.
+type RemoveSshKey struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          string                 `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Fingerprint   string                 `protobuf:"bytes,2,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"` // SHA256:... as ssh-keygen prints it
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveSshKey) Reset() {
+	*x = RemoveSshKey{}
+	mi := &file_warden_v1_command_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveSshKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveSshKey) ProtoMessage() {}
+
+func (x *RemoveSshKey) ProtoReflect() protoreflect.Message {
+	mi := &file_warden_v1_command_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveSshKey.ProtoReflect.Descriptor instead.
+func (*RemoveSshKey) Descriptor() ([]byte, []int) {
+	return file_warden_v1_command_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *RemoveSshKey) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *RemoveSshKey) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+// RemoveJob moves a job file into the agent's quarantine.
+type RemoveJob struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"` // of the content the person approved; anything else is refused
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveJob) Reset() {
+	*x = RemoveJob{}
+	mi := &file_warden_v1_command_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveJob) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveJob) ProtoMessage() {}
+
+func (x *RemoveJob) ProtoReflect() protoreflect.Message {
+	mi := &file_warden_v1_command_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveJob.ProtoReflect.Descriptor instead.
+func (*RemoveJob) Descriptor() ([]byte, []int) {
+	return file_warden_v1_command_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *RemoveJob) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *RemoveJob) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
 var File_warden_v1_command_proto protoreflect.FileDescriptor
 
 const file_warden_v1_command_proto_rawDesc = "" +
@@ -3266,7 +3465,7 @@ const file_warden_v1_command_proto_rawDesc = "" +
 	"\rSignedCommand\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x15\n" +
 	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12\x1c\n" +
-	"\tsignature\x18\x03 \x01(\fR\tsignature\"\xa6\x0e\n" +
+	"\tsignature\x18\x03 \x01(\fR\tsignature\"\xe4\x0f\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tserver_id\x18\x02 \x01(\tR\bserverId\x127\n" +
@@ -3299,7 +3498,11 @@ const file_warden_v1_command_proto_rawDesc = "" +
 	"\fupdate_trust\x185 \x01(\v2\x16.warden.v1.UpdateTrustH\x00R\vupdateTrust\x12T\n" +
 	"\x15release_isolated_peer\x186 \x01(\v2\x1e.warden.v1.ReleaseIsolatedPeerH\x00R\x13releaseIsolatedPeer\x12N\n" +
 	"\x13block_isolated_peer\x187 \x01(\v2\x1c.warden.v1.BlockIsolatedPeerH\x00R\x11blockIsolatedPeer\x126\n" +
-	"\vset_app_sec\x188 \x01(\v2\x14.warden.v1.SetAppSecH\x00R\tsetAppSecB\x06\n" +
+	"\vset_app_sec\x188 \x01(\v2\x14.warden.v1.SetAppSecH\x00R\tsetAppSec\x12D\n" +
+	"\x0fupdate_packages\x189 \x01(\v2\x19.warden.v1.UpdatePackagesH\x00R\x0eupdatePackages\x12?\n" +
+	"\x0eremove_ssh_key\x18: \x01(\v2\x17.warden.v1.RemoveSshKeyH\x00R\fremoveSshKey\x125\n" +
+	"\n" +
+	"remove_job\x18; \x01(\v2\x14.warden.v1.RemoveJobH\x00R\tremoveJobB\x06\n" +
 	"\x04body\"\x86\x02\n" +
 	"\fFirewallSpec\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x04R\brevision\x12+\n" +
@@ -3463,7 +3666,15 @@ const file_warden_v1_command_proto_rawDesc = "" +
 	"\x12ed25519_public_key\x18\x02 \x01(\fR\x10ed25519PublicKey\x124\n" +
 	"\tmax_class\x18\x03 \x01(\x0e2\x17.warden.v1.CommandClassR\bmaxClass\"6\n" +
 	"\tSetAppSec\x12)\n" +
-	"\x04mode\x18\x01 \x01(\x0e2\x15.warden.v1.AppSecModeR\x04mode*f\n" +
+	"\x04mode\x18\x01 \x01(\x0e2\x15.warden.v1.AppSecModeR\x04mode\",\n" +
+	"\x0eUpdatePackages\x12\x1a\n" +
+	"\bpackages\x18\x01 \x03(\tR\bpackages\"D\n" +
+	"\fRemoveSshKey\x12\x12\n" +
+	"\x04user\x18\x01 \x01(\tR\x04user\x12 \n" +
+	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint\"7\n" +
+	"\tRemoveJob\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256*f\n" +
 	"\fCommandClass\x12\x1d\n" +
 	"\x19COMMAND_CLASS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17COMMAND_CLASS_AUTOMATIC\x10\x01\x12\x1a\n" +
@@ -3500,7 +3711,7 @@ func file_warden_v1_command_proto_rawDescGZIP() []byte {
 }
 
 var file_warden_v1_command_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_warden_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_warden_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_warden_v1_command_proto_goTypes = []any{
 	(CommandClass)(0),             // 0: warden.v1.CommandClass
 	(Protocol)(0),                 // 1: warden.v1.Protocol
@@ -3551,12 +3762,15 @@ var file_warden_v1_command_proto_goTypes = []any{
 	(*TrustBundle)(nil),           // 46: warden.v1.TrustBundle
 	(*TrustedKey)(nil),            // 47: warden.v1.TrustedKey
 	(*SetAppSec)(nil),             // 48: warden.v1.SetAppSec
-	(*timestamppb.Timestamp)(nil), // 49: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 50: google.protobuf.Duration
+	(*UpdatePackages)(nil),        // 49: warden.v1.UpdatePackages
+	(*RemoveSshKey)(nil),          // 50: warden.v1.RemoveSshKey
+	(*RemoveJob)(nil),             // 51: warden.v1.RemoveJob
+	(*timestamppb.Timestamp)(nil), // 52: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 53: google.protobuf.Duration
 }
 var file_warden_v1_command_proto_depIdxs = []int32{
-	49, // 0: warden.v1.Command.issued_at:type_name -> google.protobuf.Timestamp
-	49, // 1: warden.v1.Command.expires_at:type_name -> google.protobuf.Timestamp
+	52, // 0: warden.v1.Command.issued_at:type_name -> google.protobuf.Timestamp
+	52, // 1: warden.v1.Command.expires_at:type_name -> google.protobuf.Timestamp
 	15, // 2: warden.v1.Command.sync_bans:type_name -> warden.v1.SyncBans
 	24, // 3: warden.v1.Command.freeze_workload:type_name -> warden.v1.FreezeWorkload
 	28, // 4: warden.v1.Command.test_path:type_name -> warden.v1.TestPath
@@ -3581,38 +3795,41 @@ var file_warden_v1_command_proto_depIdxs = []int32{
 	36, // 23: warden.v1.Command.release_isolated_peer:type_name -> warden.v1.ReleaseIsolatedPeer
 	35, // 24: warden.v1.Command.block_isolated_peer:type_name -> warden.v1.BlockIsolatedPeer
 	48, // 25: warden.v1.Command.set_app_sec:type_name -> warden.v1.SetAppSec
-	3,  // 26: warden.v1.FirewallSpec.mode:type_name -> warden.v1.FirewallMode
-	8,  // 27: warden.v1.FirewallSpec.rules:type_name -> warden.v1.FirewallRule
-	10, // 28: warden.v1.FirewallSpec.protected:type_name -> warden.v1.ProtectedAccess
-	2,  // 29: warden.v1.FirewallRule.path:type_name -> warden.v1.PathKind
-	1,  // 30: warden.v1.FirewallRule.protocol:type_name -> warden.v1.Protocol
-	9,  // 31: warden.v1.FirewallRule.ports:type_name -> warden.v1.PortRange
-	7,  // 32: warden.v1.ApplyFirewall.spec:type_name -> warden.v1.FirewallSpec
-	50, // 33: warden.v1.ApplyFirewall.confirm_within:type_name -> google.protobuf.Duration
-	49, // 34: warden.v1.Ban.expires_at:type_name -> google.protobuf.Timestamp
-	14, // 35: warden.v1.SyncBans.add:type_name -> warden.v1.Ban
-	18, // 36: warden.v1.SyncMesh.peers:type_name -> warden.v1.MeshPeer
-	19, // 37: warden.v1.MeshPeer.relays:type_name -> warden.v1.MeshRelay
-	21, // 38: warden.v1.SetRelayRole.pairs:type_name -> warden.v1.RelayPair
-	23, // 39: warden.v1.WorkloadRef.process:type_name -> warden.v1.ProcessRef
-	22, // 40: warden.v1.FreezeWorkload.workload:type_name -> warden.v1.WorkloadRef
-	22, // 41: warden.v1.UnfreezeWorkload.workload:type_name -> warden.v1.WorkloadRef
-	23, // 42: warden.v1.KillProcess.process:type_name -> warden.v1.ProcessRef
-	38, // 43: warden.v1.SetTraps.traps:type_name -> warden.v1.Trap
-	39, // 44: warden.v1.Trap.file:type_name -> warden.v1.TrapFile
-	40, // 45: warden.v1.Trap.ssh_key:type_name -> warden.v1.TrapSshKey
-	41, // 46: warden.v1.Trap.user:type_name -> warden.v1.TrapUser
-	42, // 47: warden.v1.Trap.port:type_name -> warden.v1.TrapPort
-	45, // 48: warden.v1.UpdateTrust.add_hubs:type_name -> warden.v1.TrustedHub
-	46, // 49: warden.v1.TrustedHub.trust:type_name -> warden.v1.TrustBundle
-	47, // 50: warden.v1.TrustBundle.keys:type_name -> warden.v1.TrustedKey
-	0,  // 51: warden.v1.TrustedKey.max_class:type_name -> warden.v1.CommandClass
-	4,  // 52: warden.v1.SetAppSec.mode:type_name -> warden.v1.AppSecMode
-	53, // [53:53] is the sub-list for method output_type
-	53, // [53:53] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	49, // 26: warden.v1.Command.update_packages:type_name -> warden.v1.UpdatePackages
+	50, // 27: warden.v1.Command.remove_ssh_key:type_name -> warden.v1.RemoveSshKey
+	51, // 28: warden.v1.Command.remove_job:type_name -> warden.v1.RemoveJob
+	3,  // 29: warden.v1.FirewallSpec.mode:type_name -> warden.v1.FirewallMode
+	8,  // 30: warden.v1.FirewallSpec.rules:type_name -> warden.v1.FirewallRule
+	10, // 31: warden.v1.FirewallSpec.protected:type_name -> warden.v1.ProtectedAccess
+	2,  // 32: warden.v1.FirewallRule.path:type_name -> warden.v1.PathKind
+	1,  // 33: warden.v1.FirewallRule.protocol:type_name -> warden.v1.Protocol
+	9,  // 34: warden.v1.FirewallRule.ports:type_name -> warden.v1.PortRange
+	7,  // 35: warden.v1.ApplyFirewall.spec:type_name -> warden.v1.FirewallSpec
+	53, // 36: warden.v1.ApplyFirewall.confirm_within:type_name -> google.protobuf.Duration
+	52, // 37: warden.v1.Ban.expires_at:type_name -> google.protobuf.Timestamp
+	14, // 38: warden.v1.SyncBans.add:type_name -> warden.v1.Ban
+	18, // 39: warden.v1.SyncMesh.peers:type_name -> warden.v1.MeshPeer
+	19, // 40: warden.v1.MeshPeer.relays:type_name -> warden.v1.MeshRelay
+	21, // 41: warden.v1.SetRelayRole.pairs:type_name -> warden.v1.RelayPair
+	23, // 42: warden.v1.WorkloadRef.process:type_name -> warden.v1.ProcessRef
+	22, // 43: warden.v1.FreezeWorkload.workload:type_name -> warden.v1.WorkloadRef
+	22, // 44: warden.v1.UnfreezeWorkload.workload:type_name -> warden.v1.WorkloadRef
+	23, // 45: warden.v1.KillProcess.process:type_name -> warden.v1.ProcessRef
+	38, // 46: warden.v1.SetTraps.traps:type_name -> warden.v1.Trap
+	39, // 47: warden.v1.Trap.file:type_name -> warden.v1.TrapFile
+	40, // 48: warden.v1.Trap.ssh_key:type_name -> warden.v1.TrapSshKey
+	41, // 49: warden.v1.Trap.user:type_name -> warden.v1.TrapUser
+	42, // 50: warden.v1.Trap.port:type_name -> warden.v1.TrapPort
+	45, // 51: warden.v1.UpdateTrust.add_hubs:type_name -> warden.v1.TrustedHub
+	46, // 52: warden.v1.TrustedHub.trust:type_name -> warden.v1.TrustBundle
+	47, // 53: warden.v1.TrustBundle.keys:type_name -> warden.v1.TrustedKey
+	0,  // 54: warden.v1.TrustedKey.max_class:type_name -> warden.v1.CommandClass
+	4,  // 55: warden.v1.SetAppSec.mode:type_name -> warden.v1.AppSecMode
+	56, // [56:56] is the sub-list for method output_type
+	56, // [56:56] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_warden_v1_command_proto_init() }
@@ -3645,6 +3862,9 @@ func file_warden_v1_command_proto_init() {
 		(*Command_ReleaseIsolatedPeer)(nil),
 		(*Command_BlockIsolatedPeer)(nil),
 		(*Command_SetAppSec)(nil),
+		(*Command_UpdatePackages)(nil),
+		(*Command_RemoveSshKey)(nil),
+		(*Command_RemoveJob)(nil),
 	}
 	file_warden_v1_command_proto_msgTypes[17].OneofWrappers = []any{
 		(*WorkloadRef_ContainerId)(nil),
@@ -3663,7 +3883,7 @@ func file_warden_v1_command_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warden_v1_command_proto_rawDesc), len(file_warden_v1_command_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   44,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

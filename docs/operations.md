@@ -171,6 +171,37 @@ openssl pkeyutl -verify -pubin -inkey release.pub -rawin -in MANIFEST -sigfile M
 
 The install script uses exactly this `openssl` command: all three supported systems ship OpenSSL 3, whereas a bundled checker program would have nothing to check itself.
 
+## Updating packages, removing keys and jobs
+
+Three actions in the UI change a server after a passkey approval. None of them works while the agent is in safe mode.
+
+- **Install security updates** installs only what the server itself lists as pending, with `apt-get --only-upgrade` (existing configuration files are kept, nothing is removed) or `dnf upgrade --security`. Services may restart and a reboot may be needed. It is refused while a firewall change awaits confirmation or an agent update is in progress. It runs in its own unit, for at most 30 minutes, and goes on if the agent stops; read its output with `journalctl -u warden-update-packages`.
+- **Remove an SSH key** takes one key out of a user's `authorized_keys` and `authorized_keys2`. It refuses to leave root without a key to log in with, and refuses files or directories that are symlinks.
+- **Remove a scheduled job** moves a cron, at or systemd job file into quarantine. A system unit is stopped and disabled first. It refuses protected units (SSH, Docker, systemd, networking, Warden), `/etc/crontab`, packaged units under `/usr/lib`, and a file that changed since you approved it.
+
+**Older installations:** an agent that updated itself still has the old service file, so removing a job fails with a "read-only file system" or "operation not permitted" error. Run the install command on the server again (see [Updates](#updates)).
+
+### Restore a removed job or key
+
+Everything removed is kept on the server, readable by root only, at most 500 items of each kind. Delete old items by hand when you no longer need them. Uninstalling copies them to `/root/warden-kept`.
+
+A job, in `/var/lib/warden/quarantine/<time>-<id>/`: `meta.json` holds the original path, owner, group and mode (or the link target), and `content` holds the file.
+
+```sh
+sudo cat /var/lib/warden/quarantine/<item>/meta.json
+sudo install -o <uid> -g <gid> -m <mode> /var/lib/warden/quarantine/<item>/content <original_path>
+sudo ln -s <target> <original_path>          # instead, when "type" is "symlink"
+sudo systemctl daemon-reload                 # for a unit; then: systemctl enable --now <unit>
+```
+
+A key, in `/var/lib/warden/removed-keys/<time>-<id>/`: the files `authorized_keys` and `authorized_keys2` hold the removed lines, and the `.json` next to each names the file they came from.
+
+```sh
+sudo sh -c 'cat /var/lib/warden/removed-keys/<item>/authorized_keys >> <path>'
+```
+
+Check that the file ends with a newline before appending.
+
 ## When the agent enters safe mode
 
 If it crashes 3 times within 5 minutes, systemd runs `warden-agent-safe`: only the firewall, the hub connection and updates remain.

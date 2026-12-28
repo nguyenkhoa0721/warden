@@ -74,6 +74,18 @@ func describe(cmd *wardenv1.Command, payload []byte) string {
 	case *wardenv1.Command_UpdateAgent:
 		u := b.UpdateAgent
 		d = fmt.Sprintf("version %q from %q, sha256 %x", u.GetVersion(), u.GetUrl(), u.GetSha256())
+	case *wardenv1.Command_UpdatePackages:
+		// The count comes first: a long list is cut, and must not look short.
+		if list := b.UpdatePackages.GetPackages(); len(list) > 0 {
+			d = fmt.Sprintf("%d packages: %q", len(list), list)
+		} else {
+			d = "all pending security updates"
+		}
+	case *wardenv1.Command_RemoveSshKey:
+		d = fmt.Sprintf("user %q, key %q", b.RemoveSshKey.GetUser(), b.RemoveSshKey.GetFingerprint())
+	case *wardenv1.Command_RemoveJob:
+		// The file name ends the path, so a long one loses its middle.
+		d = fmt.Sprintf("path %q, sha256 %q", elide(b.RemoveJob.GetPath(), 300), b.RemoveJob.GetSha256())
 	case *wardenv1.Command_OpenSshTunnel:
 		d = fmt.Sprintf("tunnel %q as %q", b.OpenSshTunnel.GetTunnelId(), b.OpenSshTunnel.GetUser())
 	case *wardenv1.Command_IsolateServer:
@@ -99,6 +111,13 @@ func describe(cmd *wardenv1.Command, payload []byte) string {
 	}
 	// The hash ties the line to the exact bytes even when the text was cut.
 	return fmt.Sprintf("%s on server %q (%s), payload sha256 %x", command.Kind(cmd), cmd.GetServerId(), d, sha256.Sum256(payload))
+}
+
+func elide(s string, most int) string {
+	if len(s) <= most {
+		return s
+	}
+	return s[:most/2] + "..." + s[len(s)-most/2:]
 }
 
 func workload(w *wardenv1.WorkloadRef) string {

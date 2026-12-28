@@ -66,9 +66,10 @@ const NAV: [Key | undefined, Item[]][] = [
 const SETTINGS: Item = ['/settings', 'nav.settings', Settings]
 const OWNER = ['/ai']
 const ALL = [...NAV.flatMap(([, items]) => items), SETTINGS]
-// The audit log is a tab of the changes page, so its menu entry stays lit there.
+// The audit log and the recordings are tabs of the changes page, so its menu entry stays lit there.
+const TABBED = ['/audit', '/recordings']
 const within = (path: string, pathname: string) =>
-  path === '/' ? pathname === '/' : pathname.startsWith(path) || (path === '/changes' && pathname.startsWith('/audit'))
+  path === '/' ? pathname === '/' : pathname.startsWith(path) || (path === '/changes' && TABBED.some((tab) => pathname.startsWith(tab)))
 
 /** Where the person is, with the open server's name as a switcher. */
 function Crumbs({ pathname, titleRef }: { pathname: string; titleRef: (el: HTMLElement | null) => void }) {
@@ -77,7 +78,7 @@ function Crumbs({ pathname, titleRef }: { pathname: string; titleRef: (el: HTMLE
   const page = ALL.find(([path]) => within(path, pathname))
   const open = /^\/servers\/([^/]+)(\/[^/]+)?/.exec(pathname)
   const current = open ? servers.find((s) => enc(s.id) === open[1]) : undefined
-  const index = !page || pathname === page[0] || pathname === '/audit' || pathname.startsWith('/settings')
+  const index = !page || pathname === page[0] || TABBED.includes(pathname) || pathname.startsWith('/settings')
   return (
     <div className="flex min-w-0 items-center gap-1.5 font-medium text-muted-foreground">
       {index ? null : (

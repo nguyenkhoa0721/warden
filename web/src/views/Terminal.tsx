@@ -1,53 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { FitAddon } from '@xterm/addon-fit'
-import { Terminal as Xterm, type ITheme } from '@xterm/xterm'
+import { Terminal as Xterm } from '@xterm/xterm'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { PageTitle } from '../components/common'
 import { enc } from '../lib/api'
-import { colourReader } from '../lib/colour'
 import { useT } from '../lib/i18n'
 import { useGet } from '../lib/queries'
 import type { Server } from '../lib/types'
 import { visible } from '../lib/untrusted'
+import { themeColours, watchTheme } from '../lib/xterm-theme'
 
 /** How long silence lasts before it is worth mentioning. */
 const SLOW_MS = 15_000
-
-const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'] as const
-
-/** xterm paints its own colours, so the theme's are read out of the CSS. */
-function themeColours(): ITheme {
-  const style = getComputedStyle(document.documentElement)
-  const read = (name: string) => style.getPropertyValue(name).trim() || undefined
-  const colours = colourReader(document.body)
-  const background = colours.read('var(--color-background)'),
-    foreground = colours.read('var(--color-foreground)')
-  colours.done()
-  const theme: Record<string, string | undefined> = {
-    background,
-    foreground,
-    cursor: foreground,
-    cursorAccent: background,
-    selectionBackground: read('--color-selection'),
-  }
-  for (const c of ANSI) {
-    theme[c] = read(`--color-ansi-${c}`)
-    theme[`bright${c[0]!.toUpperCase()}${c.slice(1)}`] = read(`--color-ansi-${c}`)
-  }
-  return theme
-}
-
-/** Calls back when the theme setting or the system's light or dark changes. */
-function watchTheme(changed: () => void): () => void {
-  const attributes = new MutationObserver(changed)
-  attributes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-mode'] })
-  const system = window.matchMedia?.('(prefers-color-scheme: dark)')
-  system?.addEventListener('change', changed)
-  return () => {
-    attributes.disconnect()
-    system?.removeEventListener('change', changed)
-  }
-}
 
 export function Terminal() {
   const t = useT()

@@ -52,7 +52,7 @@ export interface Group {
 export interface Metrics {
   resolution_seconds: number
   at: string[]
-  series: Record<'cpu' | 'memory' | 'disk' | 'net_rx' | 'net_tx' | 'load1', (number | null)[]>
+  series: Record<'cpu' | 'memory' | 'disk' | 'net_rx' | 'net_tx' | 'load1' | 'swap' | 'disk_read' | 'disk_write' | 'steal' | 'inodes', (number | null)[]>
   changes: Change[]
 }
 // Rows for the server tabs
@@ -88,7 +88,7 @@ export interface FileEvent {
 export interface Job {
   id: string
   kind: string
-  untrusted: { name?: string; schedule?: string; command?: string; user?: string }
+  untrusted: { name?: string; schedule?: string; command?: string; user?: string; path?: string; sha256?: string }
 }
 
 export type Severity = 'low' | 'high' | 'critical'
@@ -363,3 +363,25 @@ export interface AlertStatus {
   last_error?: string
   last_test_at?: string
 }
+export type CheckName = 'pending_updates' | 'ssh_keys' | 'waf_requests'
+export interface CheckResult {
+  check: CheckName
+  status: 'none' | 'running' | 'succeeded' | 'failed'
+  operation_id?: string
+  collected_at?: string
+  error?: string
+  findings: { level: string; title: string; detail?: string; untrusted?: Record<string, string> }[] | null
+} // GET /servers/{id}/checks/{name}
+export interface TerminalRecording {
+  id: string
+  server_id: string
+  server_name: string
+  login: string
+  actor: string
+  started_at: string
+  size_bytes: number
+} // GET /terminal-recordings
+export interface TerminalCast {
+  id: string
+  cast: string
+} // GET /terminal-recordings/{id}

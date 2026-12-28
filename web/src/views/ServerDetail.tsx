@@ -3,6 +3,7 @@ import { Server as ServerIcon, SquareTerminal } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useApproval } from '../components/approval-context'
 import { Chart } from '../components/Chart'
+import { SshKeys, Updates, WebRequests } from '../components/ServerChecks'
 import { ErrorBanner, Loaded, PageTitle, Raw, Status, Time, useRawHeader, CutRaw } from '../components/common'
 import { FirewallChip, Meters } from '../components/ServerNode'
 import { NotFollowing } from '../components/NotFollowing'
@@ -28,6 +29,7 @@ const TABS: [string, Key][] = [
   ['logins', 'srv.logins'],
   ['files', 'srv.files'],
   ['jobs', 'srv.jobs'],
+  ['security', 'srv.security'],
   ['settings', 'srv.settings'],
 ]
 const RANGES = ['1h', '24h', '7d', '30d']
@@ -46,32 +48,48 @@ function Charts({ id }: { id: string }) {
       </div>
       <Loaded query={query}>
         {(m) => {
-          const one = (key: 'cpu' | 'memory' | 'disk' | 'load1') => (
+          // One chart for what shares a unit and a subject, so the page stays readable.
+          const chart = (title: Key, format: (n: number) => string, series: [Key, keyof Metrics['series']][], max?: number) => (
             <Chart
-              title={t(`chart.${key}`)}
+              title={t(title)}
               at={m.at}
-              series={[{ label: t(`chart.${key}`), values: m.series[key] ?? [] }]}
+              series={series.map(([label, key]) => ({ label: t(label), values: m.series[key] ?? [] }))}
               changes={m.changes ?? []}
-              format={key === 'load1' ? plain : percent}
-              max={key === 'load1' ? undefined : 100}
+              format={format}
+              max={max}
             />
           )
           return (
             <div className="grid grid-cols-charts gap-4">
-              {one('cpu')}
-              {one('memory')}
-              <Chart
-                title={t('chart.network')}
-                at={m.at}
-                changes={m.changes ?? []}
-                format={rate}
-                series={[
-                  { label: t('chart.in'), values: m.series.net_rx ?? [] },
-                  { label: t('chart.out'), values: m.series.net_tx ?? [] },
-                ]}
-              />
-              {one('load1')}
-              {one('disk')}
+              {chart(
+                'chart.cpu',
+                percent,
+                [
+                  ['chart.used', 'cpu'],
+                  ['chart.steal', 'steal'],
+                ],
+                100,
+              )}
+              {chart('chart.load1', plain, [['chart.load1', 'load1']])}
+              {chart('chart.memory', percent, [['chart.memory', 'memory']], 100)}
+              {chart('chart.swap', bytes, [['chart.swap', 'swap']])}
+              {chart(
+                'chart.disk',
+                percent,
+                [
+                  ['chart.space', 'disk'],
+                  ['chart.inodes', 'inodes'],
+                ],
+                100,
+              )}
+              {chart('chart.diskIO', rate, [
+                ['chart.read', 'disk_read'],
+                ['chart.write', 'disk_write'],
+              ])}
+              {chart('chart.network', rate, [
+                ['chart.in', 'net_rx'],
+                ['chart.out', 'net_tx'],
+              ])}
             </div>
           )
         }}
@@ -232,12 +250,23 @@ function Jobs({ id }: { id: string }) {
         {
           header: t('common.actions'),
           id: 'act',
-          renderCell: (j) =>
-            can && j.kind === 'service' ? (
-              <Button size="sm" onClick={() => approve({ action: 'unit.restart', params: { server_id: id, unit: j.untrusted?.name ?? '' } })}>
-                {t('action.restart')}
-              </Button>
-            ) : null,
+          renderCell: (j) => {
+            const { name, path, sha256 } = j.untrusted ?? {}
+            return can ? (
+              <span className="flex items-center gap-2">
+                {j.kind === 'service' ? (
+                  <Button size="sm" onClick={() => approve({ action: 'unit.restart', params: { server_id: id, unit: name ?? '' } })}>
+                    {t('action.restart')}
+                  </Button>
+                ) : null}
+                {path && sha256 ? (
+                  <Button size="sm" variant="danger" onClick={() => approve({ action: 'job.remove', params: { server_id: id, path, sha256 } })}>
+                    {t('action.removeJob')}
+                  </Button>
+                ) : null}
+              </span>
+            ) : null
+          },
         },
       ]}
     />
@@ -368,22 +397,6 @@ function Settings({ server }: { server: Data }) {
                   </div>
                 </div>
               </Card>
-              <Card title={t('srv.appsec')}>
-                <div className="flex min-w-0 flex-col gap-3.5">
-                  <Choice
-                    label={t('srv.appsecMode')}
-                    help={t('srv.appsecHelp')}
-                    value={mode}
-                    onChange={setMode}
-                    options={(['off', 'log', 'block'] as const).map((m) => [m, t(`appsec.${m}`)])}
-                  />
-                  <div>
-                    <Button disabled={mode === appsec} onClick={() => approve({ action: 'appsec.set', params: { server_id: server.id, mode } })}>
-                      {t('srv.appsecApply')}
-                    </Button>
-                  </div>
-                </div>
-              </Card>
               <Card title={t('srv.relay')}>
                 <div className="flex flex-wrap items-start gap-2">
                   {!server.is_relay ? <Field label={t('srv.maxMbps')} type="number" value={mbps} onChange={setMbps} /> : null}
@@ -437,6 +450,27 @@ function Settings({ server }: { server: Data }) {
           </Card>
         </div>
       </div>
+      <Card title={t('srv.appsec')}>
+        <div className="flex min-w-0 flex-col gap-5">
+          {can ? (
+            <div className="flex flex-col gap-3.5">
+              <Choice
+                label={t('srv.appsecMode')}
+                help={t('srv.appsecHelp')}
+                value={mode}
+                onChange={setMode}
+                options={(['off', 'log', 'block'] as const).map((m) => [m, t(`appsec.${m}`)])}
+              />
+              <div>
+                <Button disabled={mode === appsec} onClick={() => approve({ action: 'appsec.set', params: { server_id: server.id, mode } })}>
+                  {t('srv.appsecApply')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          <WebRequests id={server.id} />
+        </div>
+      </Card>
       {can ? (
         <>
           <Card title={t('srv.isolation')} danger>
@@ -550,6 +584,11 @@ export function ServerDetail() {
             <Files id={id} />
           ) : tab === 'jobs' ? (
             <Jobs id={id} />
+          ) : tab === 'security' ? (
+            <div className="flex flex-col gap-8">
+              <Updates id={id} />
+              <SshKeys id={id} />
+            </div>
           ) : tab === 'settings' ? (
             <Settings key={server.id} server={server} />
           ) : (

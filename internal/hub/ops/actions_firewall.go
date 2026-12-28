@@ -99,7 +99,7 @@ func (b *builder) rollout(cur store.PolicyVersion, before, after []store.PathMig
 		return err
 	}
 	if busy {
-		return conflict("A firewall change is already in progress")
+		return conflict("A firewall change or an update is already in progress")
 	}
 	for _, id := range only {
 		if _, err := b.server(id); err != nil {
@@ -671,7 +671,7 @@ func (b *builder) relaySet(params json.RawMessage) error {
 		return err
 	}
 	if busy {
-		return conflict("A firewall change is already in progress")
+		return conflict("A firewall change or an update is already in progress")
 	}
 	relay := &store.Relay{ServerID: p.ServerID, Enabled: p.Enabled, MaxMbps: p.MaxMbps}
 	rules, err := b.currentRules()

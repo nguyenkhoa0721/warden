@@ -223,7 +223,9 @@ func (s *Service) ServerMetrics(ctx context.Context, a Actor, id string, span ti
 	}
 	out := Metrics{ResolutionSeconds: series.ResolutionSeconds, At: series.At, Series: map[string][]*float64{
 		"cpu": values(series.CPU), "memory": values(series.Memory), "disk": values(series.Disk),
-		"net_rx": values(series.NetRx), "net_tx": values(series.NetTx), "load1": values(series.Load1)}}
+		"net_rx": values(series.NetRx), "net_tx": values(series.NetTx), "load1": values(series.Load1),
+		"swap": values(series.Swap), "disk_read": values(series.DiskRead), "disk_write": values(series.DiskWrite),
+		"steal": values(series.Steal), "inodes": values(series.Inodes)}}
 	if out.At == nil {
 		out.At = []time.Time{}
 	}
@@ -344,7 +346,7 @@ func (s *Service) Jobs(ctx context.Context, a Actor, id string, p store.PageRequ
 	for _, e := range page.Items {
 		out.Items = append(out.Items, Job{ID: e.ID, Kind: e.Kind, Untrusted: map[string]string{
 			"name": e.Subject, "schedule": e.Attributes["schedule"], "command": e.Attributes[core.AttrCommand],
-			"user": e.Attributes[core.AttrUser]}})
+			"user": e.Attributes[core.AttrUser], "path": e.Attributes[core.AttrPath], "sha256": e.Attributes[core.AttrSHA256]}})
 	}
 	out.NextCursor = page.NextCursor
 	return out, nil

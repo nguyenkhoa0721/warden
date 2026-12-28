@@ -59,9 +59,6 @@ func (s *Service) PrepareApproval(ctx context.Context, a Actor, req PrepareReque
 			return Approval{}, err
 		}
 		action, params, reason, proposalID = proposal.Action, proposal.Params, proposal.Reason, proposal.ID
-		if manualActions[action] != "" {
-			return Approval{}, invalid("This proposal must be done by hand on the server")
-		}
 	}
 	build := builders[action]
 	if build == nil {
@@ -345,13 +342,13 @@ func (s *Service) preflight(ctx context.Context, p *plan) error {
 			return conflict("The rule table has changed, review it again")
 		}
 	}
-	if p.Confirm || p.Action == "agent.update" {
+	if p.Confirm || exclusive(p.Action) {
 		busy, err := s.rolloutRunning(ctx)
 		if err != nil {
 			return err
 		}
 		if busy {
-			return conflict("A firewall change is already in progress")
+			return conflict("A firewall change or an update is already in progress")
 		}
 	} else if p.Effect.Isolate == nil && p.Effect.Release == nil {
 		// Anything else sent in between could overtake a held stage.

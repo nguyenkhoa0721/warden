@@ -154,6 +154,25 @@ func (s *Server) jobs(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, v)
 }
 
+func (s *Server) startCheck(w http.ResponseWriter, r *http.Request) error {
+	if err := empty(r); err != nil {
+		return err
+	}
+	id, err := s.cfg.Ops.StartCheck(r.Context(), actor(r), r.PathValue("id"), r.PathValue("name"))
+	if err != nil {
+		return err
+	}
+	return ok(w, map[string]string{"operation_id": id})
+}
+
+func (s *Server) check(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.cfg.Ops.Check(r.Context(), actor(r), r.PathValue("id"), r.PathValue("name"))
+	if err != nil {
+		return err
+	}
+	return ok(w, v)
+}
+
 func (s *Server) groups(w http.ResponseWriter, r *http.Request) error {
 	v, err := s.cfg.Ops.Groups(r.Context(), actor(r))
 	if err != nil {

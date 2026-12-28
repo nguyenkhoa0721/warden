@@ -12,6 +12,7 @@ import (
 const (
 	aptGet    = "/usr/bin/apt-get"
 	dnf       = "/usr/bin/dnf"
+	rpm       = "/usr/bin/rpm"
 	aptLists  = "/var/lib/apt/lists"
 	staleList = 7 * 24 * time.Hour
 )
@@ -41,13 +42,90 @@ func (r *Runner) pendingUpdates(ctx context.Context) ([]Finding, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list security updates: %w", err)
 	}
-	var findings []Finding
+	// Several advisories may name the same package.
+	var names []string
+	available := map[string]string{}
+	arches := map[string]string{}
 	for _, line := range strings.Split(string(out), "\n") {
-		if m := dnfLine.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-			findings = append(findings, update(m[2], "", ""))
+		m := dnfLine.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil {
+			continue
 		}
+		name, version, arch, ok := nevra(m[2])
+		if !ok {
+			continue
+		}
+		if _, seen := available[name]; !seen {
+			names = append(names, name)
+		}
+		available[name], arches[name] = version, arch
+	}
+	if len(names) == 0 {
+		return nil, nil
+	}
+	installed := r.rpmVersions(ctx)
+	var findings []Finding
+	for _, name := range names {
+		findings = append(findings, update(name, installed[name+"."+arches[name]], available[name]))
 	}
 	return findings, nil
+}
+
+// nevra splits "name-[epoch:]version-release.arch".
+func nevra(s string) (name, version, arch string, ok bool) {
+	i := strings.LastIndexByte(s, '.')
+	if i < 0 {
+		return "", "", "", false
+	}
+	s, arch = s[:i], s[i+1:]
+	release := strings.LastIndexByte(s, '-')
+	if release < 0 {
+		return "", "", "", false
+	}
+	i = strings.LastIndexByte(s[:release], '-')
+	if i <= 0 {
+		return "", "", "", false
+	}
+	return s[:i], s[i+1:], arch, true
+}
+
+// rpmVersions maps "name.arch" to the installed version. Without it the
+// findings only say less.
+func (r *Runner) rpmVersions(ctx context.Context) map[string]string {
+	out, err := r.o.Command(ctx, rpm, "-qa", "--qf", `%{NAME}.%{ARCH} %{VERSION}-%{RELEASE}\n`)
+	if err != nil {
+		r.o.Logger.Warn("list installed packages", "error", err)
+		return nil
+	}
+	m := map[string]string{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if k, v, ok := strings.Cut(line, " "); ok {
+			m[k] = v
+		}
+	}
+	return m
+}
+
+// PendingSecurityUpdates lists the installed packages that have a security
+// update waiting, with the package manager that says so: "apt" or "dnf".
+func (r *Runner) PendingSecurityUpdates(ctx context.Context) (manager string, packages []string, err error) {
+	findings, err := r.pendingUpdates(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	manager = "dnf"
+	if _, err := r.o.FS.Stat(aptGet); err == nil {
+		manager = "apt"
+	}
+	for _, f := range findings {
+		name := f.Untrusted["package"]
+		// apt also lists packages an upgrade would newly install; those come
+		// in as dependencies.
+		if name != "" && (manager == "dnf" || f.Untrusted["installed"] != "") {
+			packages = append(packages, name)
+		}
+	}
+	return manager, packages, nil
 }
 
 func (r *Runner) aptUpdates(ctx context.Context) ([]Finding, error) {

@@ -19,6 +19,7 @@ import (
 	wardenv1 "warden/gen/warden/v1"
 	"warden/internal/agent/firewall"
 	"warden/internal/agent/mesh"
+	"warden/internal/agent/remediate"
 	"warden/internal/agent/respond"
 	"warden/internal/agent/spool"
 	"warden/internal/agent/update"
@@ -67,6 +68,14 @@ type Responder interface {
 	Snapshot(ctx context.Context) ([]byte, error)
 }
 
+// Remediator carries out the repairs a person approved.
+type Remediator interface {
+	PackagesBusy(ctx context.Context) (bool, error)
+	UpdatePackages(ctx context.Context, packages []string) (remediate.PackageReport, error)
+	RemoveSSHKey(ctx context.Context, user, fingerprint string) (remediate.KeyReport, error)
+	RemoveJob(ctx context.Context, path, sha256 string) (remediate.JobReport, error)
+}
+
 // Traps places the desired traps.
 type Traps interface {
 	Set(ctx context.Context, traps []*wardenv1.Trap) error
@@ -91,10 +100,12 @@ type Deps struct {
 	Firewall  Firewall
 	Mesh      Mesh
 	Responder Responder
-	Traps     Traps
-	AppSec    AppSec
-	Updater   Updater
-	Checks    Checks
+	// Remediator is nil where there is no systemd.
+	Remediator Remediator
+	Traps      Traps
+	AppSec     AppSec
+	Updater    Updater
+	Checks     Checks
 	// Host describes this server for Hello.
 	Host func(ctx context.Context) (*wardenv1.HostInfo, error)
 	// Ports lists listening ports for state reports.
@@ -205,6 +216,7 @@ type Agent struct {
 
 	stateGen atomic.Uint64
 	checking string // ID of the check that is running, under mu
+	updating string // ID of the running package update, under mu
 	checks   sync.WaitGroup
 
 	mu           sync.Mutex

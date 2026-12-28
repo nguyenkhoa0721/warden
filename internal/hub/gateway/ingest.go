@@ -311,6 +311,7 @@ func (g *Gateway) metrics(ctx context.Context, serverID string, limits *serverLi
 		return
 	}
 	var rows []store.Sample
+	limit := g.thresholds(ctx, serverID)
 	for _, s := range in {
 		if !s.GetAt().IsValid() {
 			continue
@@ -321,7 +322,8 @@ func (g *Gateway) metrics(ctx context.Context, serverID string, limits *serverLi
 			SwapUsed: float64(s.GetSwapUsedBytes()), DiskRead: float64(s.GetDiskReadBytesPerSecond()),
 			DiskWrite: float64(s.GetDiskWriteBytesPerSecond()), NetRx: float64(s.GetNetRxBytesPerSecond()),
 			NetTx: float64(s.GetNetTxBytesPerSecond())}
-		sample := detect.Sample{At: at, CPUPercent: row.CPU, NetRxBytesPerSecond: row.NetRx, NetTxBytes: row.NetTx}
+		sample := detect.Sample{At: at, CPUPercent: row.CPU, NetRxBytesPerSecond: row.NetRx, NetTxBytes: row.NetTx,
+			Limits: limit}
 		if row.MemoryTotal > 0 {
 			sample.MemoryPercent = 100 * row.MemoryUsed / row.MemoryTotal
 		}
@@ -331,7 +333,8 @@ func (g *Gateway) metrics(ctx context.Context, serverID string, limits *serverLi
 			}
 			used := 100 * float64(d.GetUsedBytes()) / float64(d.GetTotalBytes())
 			row.Disk, row.Inodes = max(row.Disk, used), max(row.Inodes, float64(d.GetInodesUsedPercent()))
-			sample.Disks = append(sample.Disks, detect.Disk{Mount: clip(d.GetMount(), 200), UsedPercent: used})
+			sample.Disks = append(sample.Disks, detect.Disk{Mount: clip(d.GetMount(), 200), UsedPercent: used,
+				InodesPercent: float64(d.GetInodesUsedPercent())})
 		}
 		rows = append(rows, row)
 		for _, a := range g.monitor.Observe(serverID, sample) {

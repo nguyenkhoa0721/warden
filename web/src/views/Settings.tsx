@@ -5,6 +5,7 @@ import { useApproval } from '../components/approval-context'
 import { Warnings } from '../components/ApprovalDialog'
 import { Cut, ErrorBanner, Loaded, PageTitle, Time } from '../components/common'
 import { List, long, type Col } from '../components/table'
+import { Thresholds } from '../components/Thresholds'
 import { Checks, Choice, Field, FormDialog, Switch } from '../components/form'
 import { HubState } from '../components/HubState'
 import { enc, post } from '../lib/api'
@@ -19,7 +20,7 @@ import { Card } from '../ui/card'
 import { Empty } from '../ui/feedback'
 import { cn } from '../lib/cn'
 
-type FieldKind = 'text' | 'secret' | 'number' | 'time'
+type FieldKind = 'text' | 'secret' | 'number' | 'time' | 'severity'
 // A save answers nothing, or what the hub wants the person to know.
 type Saved = { warnings?: string[] } | undefined
 const warningsOf = (saved: Saved) => (saved?.warnings ?? []).map((text) => ({ level: 'warning' as const, text }))
@@ -33,14 +34,18 @@ const FORMS: Record<'network' | 'alerts' | 'integrations', [string, FieldKind][]
   alerts: [
     ['telegram_bot_token', 'secret'],
     ['telegram_chat_id', 'text'],
+    ['telegram_min_severity', 'severity'],
     ['slack_webhook_url', 'secret'],
+    ['slack_min_severity', 'severity'],
     ['webhook_url', 'secret'],
     ['webhook_secret', 'secret'],
+    ['webhook_min_severity', 'severity'],
     ['smtp_host', 'text'],
     ['smtp_port', 'number'],
     ['smtp_username', 'text'],
     ['smtp_password', 'secret'],
     ['email_to', 'text'],
+    ['email_min_severity', 'severity'],
     ['quiet_start', 'time'],
     ['quiet_end', 'time'],
   ],
@@ -111,6 +116,23 @@ function SettingsForm({ section, data }: { section: keyof typeof FORMS; data: Da
           const set = typeof current === 'object' && current.set
           const label = t(`set.f.${key}` as Key)
           const shown = kind === 'secret' || typeof current === 'object' ? '' : kind === 'time' ? utcToLocal(String(current ?? '')) : String(current ?? '')
+          if (kind === 'severity') {
+            // "info" and nothing mean the same: everything.
+            const value = values[key] ?? (typeof current === 'string' && current !== 'info' ? current : '')
+            return (
+              <Choice
+                key={key}
+                label={label}
+                value={value}
+                onChange={(v) => setValues((s) => ({ ...s, [key]: v }))}
+                options={[
+                  ['', t('set.severityAll')],
+                  ['warning', t('set.severityWarning')],
+                  ['critical', t('set.severityCritical')],
+                ]}
+              />
+            )
+          }
           return (
             <div key={key} className="flex min-w-0 flex-col gap-3.5">
               <Field
@@ -217,14 +239,20 @@ function AutoFreeze({ on }: { on: boolean }) {
 }
 
 function Detection() {
+  const t = useT()
   const query = useGet<Data>(['settings'], '/settings')
   // Absent until first set, which the hub treats as off.
   return (
     <Loaded query={query}>
       {(data) => (
-        <Card>
-          <AutoFreeze on={data.detect?.auto_freeze === true} />
-        </Card>
+        <div className="flex flex-col gap-4">
+          <Card>
+            <AutoFreeze on={data.detect?.auto_freeze === true} />
+          </Card>
+          <Card title={t('set.thresholds')}>
+            <Thresholds stored={data.detect ?? {}} />
+          </Card>
+        </div>
       )}
     </Loaded>
   )

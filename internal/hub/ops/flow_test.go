@@ -1,6 +1,7 @@
 package ops_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -22,6 +23,7 @@ import (
 	"warden/internal/hub/gateway/gatewaytest"
 	"warden/internal/hub/ops"
 	"warden/internal/hub/store"
+	"warden/internal/hub/terminal"
 	"warden/internal/pki"
 	"warden/internal/policy"
 	"warden/internal/signer"
@@ -94,6 +96,7 @@ type user struct {
 }
 
 type world struct {
+	recorder  *terminal.Recorder
 	t         *testing.T
 	ctx       context.Context
 	hub       *gatewaytest.Hub
@@ -139,8 +142,12 @@ func newWorldWith(t *testing.T, o gatewaytest.Options, takeover ops.Takeover) *w
 	o.ApprovalKeyID, o.ApprovalKey = public.ApprovalKeyID, ed25519.PublicKey(public.ApprovalKey)
 	w.hub = gatewaytest.Start(t, o)
 	w.directory.store = w.hub.Store
+	cipher, err := store.NewCipher("recordings", bytes.Repeat([]byte{3}, 32))
+	must(t, err)
+	recorder := &terminal.Recorder{Dir: t.TempDir(), Cipher: cipher}
+	w.recorder = recorder
 	w.ops, err = ops.New(ops.Config{Store: w.hub.Store, Gateway: w.hub.Gateway, Signer: w.signer, Directory: w.directory,
-		RPID: rpID, HubURL: origin, Takeover: takeover, Peer: o.Peer, SuggestAfter: time.Millisecond, SuggestEvery: 10 * time.Millisecond, CAFingerprint: pki.Fingerprint(w.hub.CA.Certificate()),
+		RPID: rpID, HubURL: origin, Takeover: takeover, Peer: o.Peer, Recordings: recorder, SuggestAfter: time.Millisecond, SuggestEvery: 10 * time.Millisecond, CAFingerprint: pki.Fingerprint(w.hub.CA.Certificate()),
 		Releases: func(_ context.Context, version, arch string) (*wardenv1.UpdateAgent, error) {
 			return &wardenv1.UpdateAgent{Version: version, Url: origin + "/release/" + arch, Sha256: make([]byte, 32)}, nil
 		}, Now: func() time.Time { return time.Now().Add(time.Duration(w.skew.Load())) }})

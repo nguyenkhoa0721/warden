@@ -321,7 +321,15 @@ func (m *Manager) run(ctx context.Context, ws *websocket.Conn, l *live, t *ops.T
 		defer workers.Done()
 		defer close(read)
 		var told time.Time
-		copyInput(readCtx, ws, shell, stdin, input, func() {
+		var resized func(cols, rows int)
+		if recording != nil {
+			resized = func(cols, rows int) {
+				if err := recording.Resize(cols, rows); err != nil {
+					m.cfg.Log.Warn("record terminal size", "error", err)
+				}
+			}
+		}
+		copyInput(readCtx, ws, shell, stdin, input, resized, func() {
 			if m.cfg.Typed != nil && time.Since(told) >= typedEvery {
 				told = time.Now()
 				m.cfg.Typed(readCtx, []byte(l.tokenHash))
@@ -374,7 +382,8 @@ func sayGoodbye(ctx context.Context, ws *websocket.Conn) {
 
 // copyInput passes keystrokes and window sizes on until the browser leaves or
 // sends something else.
-func copyInput(ctx context.Context, ws *websocket.Conn, shell *ssh.Session, stdin io.Writer, input chan<- struct{}, typed func()) {
+func copyInput(ctx context.Context, ws *websocket.Conn, shell *ssh.Session, stdin io.Writer, input chan<- struct{},
+	resized func(cols, rows int), typed func()) {
 	for {
 		kind, data, err := ws.Read(ctx)
 		if err != nil {
@@ -389,6 +398,9 @@ func copyInput(ctx context.Context, ws *websocket.Conn, shell *ssh.Session, stdi
 			cols, rows, valid := resize(data)
 			if !valid || shell.WindowChange(rows, cols) != nil {
 				return
+			}
+			if resized != nil {
+				resized(cols, rows)
 			}
 		}
 		select {

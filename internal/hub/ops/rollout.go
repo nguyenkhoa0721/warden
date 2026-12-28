@@ -595,9 +595,13 @@ func (s *Service) states(ctx context.Context) ([]*opState, error) {
 	return out, nil
 }
 
+// exclusive are the updates that may not overlap a firewall change, nor each
+// other.
+func exclusive(action string) bool { return action == "agent.update" || action == "packages.update" }
+
 func (s *Service) rolloutRunning(ctx context.Context) (bool, error) {
 	list, err := s.states(ctx)
-	return slices.ContainsFunc(list, func(st *opState) bool { return st.Confirm || st.Action == "agent.update" }), err
+	return slices.ContainsFunc(list, func(st *opState) bool { return st.Confirm || exclusive(st.Action) }), err
 }
 
 // heldServers are those waiting for a later stage.

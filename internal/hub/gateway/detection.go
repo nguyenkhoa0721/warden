@@ -466,8 +466,39 @@ func (g *Gateway) metricAlert(ctx context.Context, a detect.Alert) {
 		g.changed("server", a.ServerID)
 	}
 	if a.Firing {
-		g.notify(ctx, Notification{Kind: "metric", Severity: a.Severity, ServerID: a.ServerID, Title: a.Title})
+		g.notify(ctx, Notification{Kind: "metric", Severity: a.Severity, ServerID: a.ServerID, Subject: a.ID, Title: a.Title})
 	}
+}
+
+// thresholds reads a server's alert thresholds, at the moment so that a change
+// needs no restart. What cannot be read leaves the default.
+func (g *Gateway) thresholds(ctx context.Context, serverID string) detect.Thresholds {
+	read := func(key string) []byte {
+		b, err := g.store.Setting(ctx, key)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			g.log.Error("read threshold", "key", key, "error", err)
+		}
+		return b
+	}
+	number := func(key string) int {
+		n, _ := strconv.Atoi(string(read(key)))
+		return n
+	}
+	base := detect.Thresholds{Disk: number(detect.SettingDiskPercent), Memory: number(detect.SettingMemoryPercent),
+		Inode: number(detect.SettingInodePercent)}
+	list, err := detect.ParseOverrides(string(read(detect.SettingOverrides)))
+	if err != nil {
+		g.log.Error("read threshold overrides", "error", err)
+	}
+	var groups []string
+	if len(list) > 0 {
+		v, err := g.store.Server(ctx, serverID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			g.log.Error("read server groups", "server_id", serverID, "error", err)
+		}
+		groups = v.GroupIDs
+	}
+	return detect.Resolve(base, list, serverID, groups)
 }
 
 // Forget drops what is remembered about a deleted server.

@@ -239,3 +239,15 @@ func TestUpdate(t *testing.T) {
 		t.Fatalf("add: %v, %d keys", err, len(f.verifier.keys))
 	}
 }
+
+func TestHostChangingCommandsNeedAPerson(t *testing.T) {
+	for _, c := range []*wardenv1.Command{
+		{Body: &wardenv1.Command_UpdatePackages{UpdatePackages: &wardenv1.UpdatePackages{}}},
+		{Body: &wardenv1.Command_RemoveSshKey{RemoveSshKey: &wardenv1.RemoveSshKey{}}},
+		{Body: &wardenv1.Command_RemoveJob{RemoveJob: &wardenv1.RemoveJob{}}},
+	} {
+		if ClassOf(c) != wardenv1.CommandClass_COMMAND_CLASS_APPROVED {
+			t.Errorf("%s may be signed without a person", Kind(c))
+		}
+	}
+}

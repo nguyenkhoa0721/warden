@@ -61,6 +61,9 @@ message Command {
     ReleaseIsolatedPeer release_isolated_peer = 54;
     BlockIsolatedPeer block_isolated_peer = 55;
     SetAppSec set_app_sec = 56;
+    UpdatePackages update_packages = 57;
+    RemoveSshKey remove_ssh_key = 58;
+    RemoveJob remove_job = 59;
   }
 }
 
@@ -327,4 +330,21 @@ enum AppSecMode {
   APP_SEC_MODE_OFF = 1;
   APP_SEC_MODE_LOG = 2; // report what would be blocked, let it through
   APP_SEC_MODE_BLOCK = 3;
+}
+
+// UpdatePackages installs security updates the agent itself finds pending.
+message UpdatePackages {
+  repeated string packages = 1; // narrows the pending set; empty installs all of it
+}
+
+// RemoveSshKey takes one key out of a user's authorized_keys files.
+message RemoveSshKey {
+  string user = 1;
+  string fingerprint = 2; // SHA256:... as ssh-keygen prints it
+}
+
+// RemoveJob moves a job file into the agent's quarantine.
+message RemoveJob {
+  string path = 1;
+  string sha256 = 2; // of the content the person approved; anything else is refused
 }

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { enc, get, post, serverNow } from '../lib/api'
 import { countdown } from '../lib/format'
-import { useT } from '../lib/i18n'
+import { useT, type Key } from '../lib/i18n'
 import type { Approval, ApprovalResult, Operation, ServerChange, Warning } from '../lib/types'
 import { visible } from '../lib/untrusted'
 import { createCredential, getAssertion } from '../lib/webauthn'
@@ -51,6 +51,13 @@ export function Changes({ changes }: { changes: ServerChange[] }) {
 function ServerTitle({ level, id }: { level: string; id: string }) {
   const name = useServerName()
   return <>{`${level}: ${name(id)}`}</>
+}
+
+const DANGEROUS = ['server.isolate', 'process.kill', 'ssh_key.remove', 'job.remove']
+const NOTES: Record<string, Key> = {
+  'packages.update': 'approval.note.packages',
+  'ssh_key.remove': 'approval.note.sshKey',
+  'job.remove': 'approval.note.job',
 }
 
 const RANK = { danger: 0, warning: 1, info: 2 }
@@ -182,7 +189,9 @@ export default function ApprovalDialog({ request, onClose }: { request: Approval
 
   // A takeover first fetches the newest copy of the primary's data.
   const preparing = request.action === 'hub.takeover' ? 'approval.takeover' : 'approval.preparing'
-  const danger = request.action === 'server.isolate' || request.action === 'process.kill'
+  const danger = DANGEROUS.includes(request.action)
+  // Said here so that it shows wherever the action starts, incidents included.
+  const note = request.note ?? (request.action in NOTES ? t(NOTES[request.action]!) : undefined)
   return (
     <Dialog title={t('approval.title')} close={t('common.close')} onClose={onClose} wide>
       <div className="flex min-w-0 flex-col gap-3.5" aria-live="polite">
@@ -243,7 +252,7 @@ export default function ApprovalDialog({ request, onClose }: { request: Approval
           )
         ) : (
           <>
-            {request.note ? <p>{request.note}</p> : null}
+            {note ? <p>{note}</p> : null}
             <p className="text-md font-semibold">{visible(approval.summary)}</p>
             <Warnings warnings={approval.warnings ?? []} />
             <h3 className="font-semibold">{t('approval.changes')}</h3>

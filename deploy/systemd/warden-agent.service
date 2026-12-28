@@ -39,9 +39,10 @@ TasksMax=256
 # CAP_DAC_READ_SEARCH: hash and watch files of any owner (shadow, authorized_keys).
 # CAP_DAC_OVERRIDE: put and remove trap files in directories other users own.
 # CAP_CHOWN: give a trap file the owner of its directory, so it looks natural.
+# CAP_FOWNER: remove another user's job from a sticky spool directory (at).
 # CAP_KILL: stop or kill a hostile process of any user after approval.
 # CAP_NET_BIND_SERVICE: trap ports below 1024 on private addresses.
-CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_KILL CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER CAP_KILL CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
 
 ProtectSystem=strict
@@ -56,6 +57,11 @@ RuntimeDirectoryMode=0700
 # is not set. The Docker socket and D-Bus work on a read-only /run.
 ReadWritePaths=-/etc/ssh/warden -/usr/local/bin -/sys/fs/cgroup -/root -/home
 ReadWritePaths=-/etc/crowdsec -/var/lib/crowdsec -/var/log/crowdsec.log
+# Where an approved job removal takes files from. A move to quarantine copies
+# into /var/lib/warden. authorized_keys are under /root and /home, above.
+ReadWritePaths=-/etc/cron.d -/etc/cron.hourly -/etc/cron.daily -/etc/cron.weekly -/etc/cron.monthly
+ReadWritePaths=-/var/spool/cron -/var/spool/at
+ReadWritePaths=-/etc/systemd/system -/usr/local/lib/systemd/system -/etc/systemd/user
 # Not ProtectHome (trap files live in home directories), PrivateTmp or PrivateDevices: the agent must see the real
 # authorized_keys, /tmp and /dev/shm, where intruders put their files.
 DevicePolicy=closed

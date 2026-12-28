@@ -25,6 +25,8 @@ const Bans = named(() => import('./views/Bans'), 'Bans')
 const Approvals = named(() => import('./views/Approvals'), 'Approvals')
 const Ai = named(() => import('./views/Ai'), 'Ai')
 const Readiness = named(() => import('./views/Readiness'), 'Readiness')
+const Recordings = named(() => import('./views/Recordings'), 'Recordings')
+const Recording = named(() => import('./views/Recordings'), 'Recording')
 const Audit = named(() => import('./views/Audit'), 'Audit')
 const Settings = named(() => import('./views/Settings'), 'Settings')
 
@@ -60,6 +62,9 @@ export function App() {
             <Route path="/servers" element={<Servers />} />
             <Route path="/servers/:id/:tab?" element={<ServerDetail />} />
             <Route path="/terminal/:id" element={<Terminal />} />
+            {/* Under /terminal/ so that the hub lets xterm.js style this document too. */}
+            <Route path="/terminal/recording/:id" element={<Recording />} />
+            <Route path="/recordings" element={<Recordings />} />
             <Route path="/incidents" element={<Incidents />} />
             <Route path="/incidents/:id" element={<IncidentDetail />} />
             <Route path="/changes" element={<Changes />} />

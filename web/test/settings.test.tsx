@@ -101,3 +101,28 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
   await waitFor(() => expect(puts.at(-1)?.body).toEqual({ alerts: { quiet_start: sent[0], quiet_end: sent[1] } }))
 })
+
+it('saves thresholds with their exceptions, and refuses a percentage out of range', async () => {
+  const puts = hub({ detect: { overrides: '[{"scope":"server","id":"s9","disk_percent":70}]' } })
+  show('/settings/detect')
+  const disk = (await screen.findAllByLabelText('Disk %'))[0] as HTMLInputElement
+  const save = screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement
+  expect([disk.value, save.disabled]).toEqual(['85', true])
+  fireEvent.change(disk, { target: { value: '40' } })
+  expect(save.disabled).toBe(true)
+  fireEvent.change(disk, { target: { value: '80' } })
+  fireEvent.change(screen.getAllByLabelText('Memory %')[1]!, { target: { value: '75' } })
+  fireEvent.click(save)
+  const overrides = '[{"scope":"server","id":"s9","disk_percent":70,"memory_percent":75}]'
+  await waitFor(() => expect(puts.at(-1)).toEqual({ body: { detect: { disk_percent: 80, overrides } }, stepUp: 'stp_1' }))
+})
+
+it('sets the least severity a channel receives', async () => {
+  const puts = hub({ alerts: { slack_min_severity: 'info' } })
+  show('/settings/alerts')
+  const slack = (await screen.findByLabelText('Slack: send')) as HTMLSelectElement
+  expect(slack.value).toBe('')
+  fireEvent.change(slack, { target: { value: 'critical' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(puts.at(-1)).toEqual({ body: { alerts: { slack_min_severity: 'critical' } }, stepUp: 'stp_1' }))
+})

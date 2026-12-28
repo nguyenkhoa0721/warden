@@ -113,6 +113,22 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, v)
 }
 
+func (s *Server) recordings(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.cfg.Ops.TerminalRecordings(r.Context(), actor(r))
+	if err != nil {
+		return err
+	}
+	return list(w, v)
+}
+
+func (s *Server) recording(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.cfg.Ops.TerminalRecording(r.Context(), actor(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	return ok(w, v)
+}
+
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) error {
 	v, err := s.cfg.Ops.Settings(r.Context(), actor(r))
 	if err != nil {

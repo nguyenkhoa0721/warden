@@ -48,6 +48,9 @@ Everything that changes a server and is not automatic goes through the same two 
 | `appsec.set` | `{"server_id", "mode": "off" or "log" or "block"}`; web request filtering by CrowdSec AppSec |
 | `agent.update` | `{"server_ids": [], "version"}` |
 | `terminal.open` | `{"server_id", "user"}`; completing returns `{"terminal_id"}` as well |
+| `packages.update` | `{"server_ids": [], "packages": []}`; installs pending security updates, all of them when `packages` is empty. Services may restart |
+| `ssh_key.remove` | `{"server_id", "user", "fingerprint"}`; the agent refuses to remove root's last key |
+| `job.remove` | `{"server_id", "path", "sha256"}`; the job file moves into the agent's quarantine. Refused when the content no longer has this hash, and for protected jobs |
 | `proposal.approve` | `{"proposal_id"}` |
 | `hub.takeover` | `{}`; standby only, owner |
 | `hub.trust_standby` | `{}`; owner, primary with a peer. One command per server not yet trusting the other hub (at most 100 at a time); the changes show its URL, addresses, CA fingerprint, each command key ID with its class and the SSH CA fingerprint. Refused while peer.json lacks the CA, either key or the SSH CA. A server counts as untrusting again when any of these changes. Offline servers have 24 hours to fetch it |
@@ -112,11 +115,17 @@ Entries hold the client address and user name where known, never a code, credent
 | `GET /servers` | `[Server]` |
 | `POST /servers` | `{"name", "group_ids": []}` returns `{"server_id", "install_command", "expires_at"}` |
 | `GET /servers/{id}`, `PATCH`, `DELETE` | `Server` with `host`, `interfaces`, `modules`, `listening_ports` |
-| `GET /servers/{id}/metrics?range=1h,24h,7d,30d` | `{"resolution_seconds", "at": [], "series": {"cpu": [], "memory": [], "disk": [], "net_rx": [], "net_tx": [], "load1": []}, "changes": [Change]}` |
+| `GET /servers/{id}/metrics?range=1h,24h,7d,30d` | `{"resolution_seconds", "at": [], "series": {"cpu": [], "memory": [], "disk": [], "net_rx": [], "net_tx": [], "load1": [], "swap": [], "disk_read": [], "disk_write": [], "steal": [], "inodes": []}, "changes": [Change]}` |
+| `POST /servers/{id}/checks/{name}` | Runs a read-only check now; returns `{"operation_id"}`. `name` is `pending_updates`, `ssh_keys` or `waf_requests` |
+| `GET /servers/{id}/checks/{name}` | The latest run: `{"check", "status": "none" or "running" or "succeeded" or "failed", "operation_id", "collected_at", "error", "findings": [{"level", "title", "detail", "untrusted": {}}]}`. `untrusted` holds `package`, `installed`, `available` for updates; `user`, `type`, `fingerprint`, `comment` for keys; `at`, `rule`, `source_ip`, `events`, `message` for web requests (all strings) |
+| `GET /terminal-recordings` | Owner. Recorded terminal sessions, newest first: `{"id", "server_id", "server_name", "login", "actor", "started_at", "size_bytes"}` |
+| `GET /terminal-recordings/{id}` | Owner. `{"id", "cast"}`, where `cast` is asciicast v2 text. Each read is written to the audit log |
 | `GET /servers/{id}/containers`, `/processes`, `/logins`, `/files`, `/jobs` | Latest state or events |
 | `GET, POST /groups`, `PATCH, DELETE /groups/{id}` | `{"id", "name", "server_ids"}` |
 
 Login `result` is `success`, `failure` or `ended` (a session closed).
+
+`swap` and the two `disk_` rates are in bytes and bytes per second; the other series are percentages or load. A `Job` row's `untrusted` also has `sha256` and `path`.
 
 `Server`: `{"id", "name", "status": "online|offline|pending|isolated", "group_ids", "public_ips", "private_ips", "mesh_ip", "os", "agent_version", "last_seen_at", "cpu_percent", "memory_percent", "disk_percent", "firewall_mode", "is_relay", "is_coolify", "traps_enabled", "safe_mode", "unconfirmed_ips", "bans_enforced", "not_following", "reenroll_needed"}`; the last two only when set: the agent last accepted an older leadership term and ignores this hub (approve `hub.lead`); `reenroll_needed` adds that it never got this hub's keys (readiness items `not-following`, `cannot-follow`)
 
@@ -180,7 +189,7 @@ Addresses a server reports about itself are not trusted as a firewall source unt
 
 | Call | Notes |
 |---|---|
-| `GET /proposals?status=pending`, `POST /proposals/{id}/reject`, `POST /proposals/{id}/done` | `{"id", "action", "summary", "reason", "risk", "client_name", "created_at", "expires_at", "status", "manual"}`. `manual` ones have no command: a person does the work and marks it done |
+| `GET /proposals?status=pending`, `POST /proposals/{id}/reject`, `POST /proposals/{id}/done` | `{"id", "action", "summary", "reason", "risk", "client_name", "created_at", "expires_at", "status", "manual"}`. Every proposal is now carried out through an approval, so `manual` is always false and `done` answers `conflict` |
 | `GET, POST /ai/clients`, `PATCH, DELETE /ai/clients/{id}` | Owner. `{"id", "name", "level": "read|propose|act", "tools": [], "server_ids": [], "last_used_at", "enabled"}`; POST returns the secret once |
 | `GET /ai/calls`, `POST /ai/disable-all` | |
 | `GET /readiness` | `{"items": [{"id", "level": "ok|warning|danger", "title", "detail", "fix"}], "hub": {"replication_lag_seconds", "standby_seen_at", "last_restore_test_at"}}` |
@@ -205,6 +214,11 @@ Only an owner writes them, and only `network.cloudflare_cidrs` is written by the
 | `network.mcp_cidrs` | the same, no wider than /8 | | yes |
 | `network.cloudflare_cidrs` | read only, written by the hub | | |
 | `detect.auto_freeze` | boolean | | yes |
+| `detect.disk_percent` | 50 to 99; default 85 | | yes |
+| `detect.memory_percent` | 50 to 99; default 90 | | yes |
+| `detect.inode_percent` | 50 to 99; default 85 | | yes |
+| `detect.overrides` | JSON text: `[{"scope": "server" or "group", "id", "disk_percent", "memory_percent", "inode_percent"}]`, the percentages optional; a server's own wins over its groups', and among groups the lowest wins | | yes |
+| `alerts.telegram_min_severity`, `alerts.slack_min_severity`, `alerts.webhook_min_severity`, `alerts.email_min_severity` | `info`, `warning`, `critical` or `""` (same as `info`): the least level the channel receives | | yes |
 | `alerts.telegram_bot_token` | text | yes | yes |
 | `alerts.telegram_chat_id` | text | | yes |
 | `alerts.slack_webhook_url` | http(s) URL | yes | yes |

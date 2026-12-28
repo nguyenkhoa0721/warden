@@ -75,7 +75,7 @@ func (n *node) build(ctx context.Context) error {
 	a := n.app
 	cfg := &a.cfg
 	var err error
-	n.integrations = &integrations{n: n, probeDown: map[string]bool{}}
+	n.integrations = &integrations{n: n}
 
 	endpoints, hubCIDRs := a.endpoints(ctx)
 	peer, err := a.peerHub()
@@ -132,6 +132,11 @@ func (n *node) build(ctx context.Context) error {
 		RPID: cfg.RPID, HubURL: cfg.PublicURL, CAFingerprint: a.Fingerprint(),
 		ReplicationConfigured: cfg.Replica != nil, Peer: peer, Alerts: n.integrations.dispatcher, Probes: n.integrations,
 		Defence: n.integrations, Changed: n.broker.Publish, Log: logger(a.log, "ops"), Now: cfg.Now}
+	// Kept recordings can be read although new ones are no longer made.
+	recordings := &terminal.Recorder{Dir: filepath.Join(cfg.StateDir, recordingDir), Cipher: a.cipher}
+	if !n.standby {
+		opsConfig.Recordings = recordings
+	}
 	if port, ok := portOf(cfg.AgentURL); ok {
 		opsConfig.HubPort = uint32(port)
 	}
@@ -158,7 +163,7 @@ func (n *node) build(ctx context.Context) error {
 	record := func(context.Context, string, string) error { return nil }
 	var recorder *terminal.Recorder
 	if cfg.RecordTerminals && !n.standby {
-		recorder = &terminal.Recorder{Dir: filepath.Join(cfg.StateDir, recordingDir), Cipher: a.cipher}
+		recorder = recordings
 		record = n.store.EndTerminalSession
 	}
 	alive := func(ctx context.Context, hash []byte) (auth.User, bool) {

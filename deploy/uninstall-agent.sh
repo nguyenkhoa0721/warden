@@ -89,6 +89,14 @@ main() {
 	rm -f /etc/systemd/system/warden-agent.service /etc/systemd/system/warden-agent-safe.service /etc/systemd/system/warden-fw-boot.service
 	rm -f /usr/local/bin/warden-agent /usr/local/bin/warden-fw
 	rm -f /usr/local/bin/warden-agent.prev /usr/local/bin/warden-fw.prev /usr/local/bin/.warden-update*
+	# What approved removals set aside is the only copy of it.
+	for d in quarantine removed-keys; do
+		if [ -d "/var/lib/warden/$d" ]; then
+			install -d -m 0700 /root/warden-kept
+			cp -a "/var/lib/warden/$d/." "/root/warden-kept/$d.$(date +%s)"
+			say "removed jobs and keys were copied to /root/warden-kept"
+		fi
+	done
 	rm -rf /etc/warden /var/lib/warden /var/lib/warden-install /run/warden
 	rm -f /run/warden-install.lock
 	systemctl daemon-reload

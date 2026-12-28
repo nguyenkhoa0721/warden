@@ -242,33 +242,32 @@ func TestANewServerLearnsOfIsolations(t *testing.T) {
 	}
 }
 
-func TestManualProposals(t *testing.T) {
+func TestHygieneProposalsBecomeCommands(t *testing.T) {
 	w := newWorld(t, gatewaytest.Options{})
 	agent := w.fleet(1)[0]
 	ai := ops.AIActor(store.AIClient{ID: "ai1", Name: "bot", Level: store.AIPropose})
-	fingerprint := "SHA256:" + strings.Repeat("a", 43)
-	propose := func(action, target string) (ops.Proposal, error) {
-		raw, _ := json.Marshal(map[string]any{"server_id": agent.ID, "target": target})
+	fingerprint, hash := "SHA256:"+strings.Repeat("a", 43), strings.Repeat("b", 64)
+	propose := func(action string, params map[string]any) (ops.Proposal, error) {
+		raw, _ := json.Marshal(params)
 		return w.ops.CreateProposal(w.ctx, ai, action, raw, "why")
 	}
-	for action, target := range map[string]string{"ssh_key.remove": "the old key", "job.remove": "", "packages.update": "openssl; reboot"} {
-		_, err := propose(action, target)
-		refused(t, err, ops.ErrInvalid)
-	}
-	for action, target := range map[string]string{"ssh_key.remove": fingerprint, "job.remove": "/etc/cron.d/x",
-		"packages.update": "openssl, curl"} {
-		p, err := propose(action, target)
+	for action, c := range map[string]struct {
+		kind   string
+		params map[string]any
+	}{
+		"ssh_key.remove":  {"remove_ssh_key", map[string]any{"server_id": agent.ID, "user": "root", "fingerprint": fingerprint}},
+		"job.remove":      {"remove_job", map[string]any{"server_id": agent.ID, "path": "/etc/cron.d/x", "sha256": hash}},
+		"packages.update": {"update_packages", map[string]any{"server_ids": []string{agent.ID}, "packages": []string{"openssl"}}},
+	} {
+		p, err := propose(action, c.params)
 		must(t, err)
-		if !p.Manual || !strings.Contains(p.Summary, target) {
+		if p.Manual {
 			t.Fatalf("%+v", p)
 		}
-		_, err = w.prepare(w.owner, "proposal.approve", map[string]any{"proposal_id": p.ID})
-		if err == nil {
-			t.Fatal("a manual proposal was turned into a command")
-		}
-		refused(t, w.ops.CompleteProposal(w.ctx, ai, p.ID), ops.ErrForbidden)
-		must(t, w.ops.CompleteProposal(w.ctx, w.owner.Actor, p.ID))
 		refused(t, w.ops.CompleteProposal(w.ctx, w.owner.Actor, p.ID), ops.ErrConflict)
+		result := w.approve(w.owner, "proposal.approve", map[string]any{"proposal_id": p.ID})
+		agent.Succeed(agent.Until(c.kind))
+		w.status(result.OperationID, store.OpSucceeded)
 	}
 }
 

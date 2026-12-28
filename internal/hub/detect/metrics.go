@@ -16,6 +16,7 @@ const (
 	AlertDisk     = "disk_high"
 	AlertDiskFull = "disk_full_predicted"
 	AlertMemory   = "memory_high"
+	AlertInodes   = "inodes_high"
 	AlertOffline  = "server_offline"
 	AlertUnusual  = "unusual" // away from the server's own habit
 )
@@ -35,10 +36,11 @@ const (
 	maxSamplesByHour = 240
 )
 
-// Disk is the use of one mount.
+// Disk is the use of one mount. A filesystem without inodes reports 0.
 type Disk struct {
-	Mount       string
-	UsedPercent float64
+	Mount         string
+	UsedPercent   float64
+	InodesPercent float64
 }
 
 // Sample is one measurement of a server. Network values are bytes per second.
@@ -47,6 +49,8 @@ type Sample struct {
 	CPUPercent, MemoryPercent       float64
 	NetRxBytesPerSecond, NetTxBytes float64
 	Disks                           []Disk
+	// Limits are the server's thresholds at this moment.
+	Limits Thresholds
 }
 
 // Alert is a change of state: it fired, or it recovered.
@@ -161,8 +165,8 @@ type point struct {
 }
 
 type mount struct {
-	high, full condition
-	trend      []point
+	high, full, inodes condition
+	trend              []point
 }
 
 // hoursLeft fits a line to the trend and returns when it reaches 100 percent.
@@ -265,8 +269,13 @@ func (m *Monitor) Forget(serverID string) {
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 }
 
 func alert(serverID, kind, subject string, firing bool, at time.Time, value float64, title string) Alert {
+	// A server that is gone is the one metric alert that may wake someone: a
+	// channel set to "critical" receives it, and not a filling disk.
 	severity := low
-	if kind == AlertDisk || kind == AlertDiskFull || kind == AlertMemory || kind == AlertOffline {
+	switch kind {
+	case AlertOffline:
+		severity = critical
+	case AlertDisk, AlertDiskFull, AlertInodes, AlertMemory:
 		severity = high
 	}
 	if !firing {
@@ -322,8 +331,12 @@ func (m *Monitor) Observe(serverID string, x Sample) []Alert {
 		out = append(out, alert(serverID, kind, subject, c.firing, x.At, value, fmt.Sprintf(format, args...)))
 	}
 
-	if v := x.MemoryPercent; finite(v) && s.memory.update(x.At, v > 90, v < 85, 10*time.Minute, recoveryHold) {
-		emit(AlertMemory, "", &s.memory, v, "RAM above 90%% for 10 minutes (%.0f%%)", v)
+	// Recovery sits a few points below the threshold, so that a value on the
+	// line does not flap.
+	limits := x.Limits.filled()
+	ram, disk, inode := float64(limits.Memory), float64(limits.Disk), float64(limits.Inode)
+	if v := x.MemoryPercent; finite(v) && s.memory.update(x.At, v > ram, v < ram-5, 10*time.Minute, recoveryHold) {
+		emit(AlertMemory, "", &s.memory, v, "RAM above %d%% for 10 minutes (%.0f%%)", limits.Memory, v)
 	}
 
 	for _, d := range x.Disks {
@@ -335,11 +348,14 @@ func (m *Monitor) Observe(serverID string, x Sample) []Alert {
 			mnt = &mount{}
 			s.mounts[d.Mount] = mnt
 		}
+		if n := d.InodesPercent; finite(n) && mnt.inodes.update(x.At, n > inode, n < inode-2, 0, 0) {
+			emit(AlertInodes, d.Mount, &mnt.inodes, n, "Disk %s has used %.0f%% of its inodes", quote(d.Mount), n)
+		}
 		v := d.UsedPercent
 		if !finite(v) {
 			continue
 		}
-		if mnt.high.update(x.At, v > 85, v < 83, 0, 0) {
+		if mnt.high.update(x.At, v > disk, v < disk-2, 0, 0) {
 			emit(AlertDisk, d.Mount, &mnt.high, v, "Disk %s is %.0f%% used", quote(d.Mount), v)
 		}
 		if n := len(mnt.trend); n == 0 || x.At.Sub(mnt.trend[n-1].at) >= trendStep {

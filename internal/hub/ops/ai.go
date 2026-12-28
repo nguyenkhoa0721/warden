@@ -35,43 +35,10 @@ var proposalTools = map[string]string{
 	"job.remove": "propose_remove_job", "packages.update": "propose_update_packages",
 }
 
-// manualActions have no command: a person carries them out on the server.
-var manualActions = map[string]string{
-	"ssh_key.remove": "Remove SSH key", "job.remove": "Remove scheduled job", "packages.update": "Update packages",
-}
-
 // checks are the built-in, read-only checks an agent has.
 var checks = []string{"package_integrity", "file_integrity", "sshd_config", "pending_updates", "docker_exposure", "listening_ports"}
 
 var actTools = []string{"ban_ip_temporarily", "freeze_workload", "acknowledge_incident", "run_check"}
-
-var (
-	fingerprintPattern = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
-	packagePattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9+._:~-]{0,100}$`)
-)
-
-// manualTarget checks what a manual proposal names, since a person will act on
-// exactly that text.
-func manualTarget(action, target string) (string, error) {
-	switch action {
-	case "ssh_key.remove":
-		if !fingerprintPattern.MatchString(target) {
-			return "", invalid("Target must be the SHA256:... fingerprint of the key")
-		}
-	case "packages.update":
-		names := strings.FieldsFunc(target, func(r rune) bool { return r == ',' || r == ' ' })
-		if len(names) == 0 || len(names) > 20 || len(target) > 300 ||
-			slices.ContainsFunc(names, func(n string) bool { return !packagePattern.MatchString(n) }) {
-			return "", invalid("Target must be package names separated by commas")
-		}
-		return strings.Join(names, ", "), nil
-	default:
-		if target == "" || target != clean(target, 200) {
-			return "", invalid("Target must be a job name")
-		}
-	}
-	return target, nil
-}
 
 var checkPattern = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 
@@ -202,8 +169,7 @@ func proposalView(p store.Proposal, now time.Time) Proposal {
 		status = store.ProposalExpired
 	}
 	return Proposal{ID: p.ID, Action: p.Action, Summary: p.Summary, Reason: p.Reason, Risk: p.Risk,
-		ClientName: p.ClientName, CreatedAt: p.CreatedAt, ExpiresAt: p.ExpiresAt, Status: status,
-		Manual: manualActions[p.Action] != ""}
+		ClientName: p.ClientName, CreatedAt: p.CreatedAt, ExpiresAt: p.ExpiresAt, Status: status}
 }
 
 // CreateProposal records a change an AI asks a person to approve. It is checked
@@ -238,44 +204,19 @@ func (s *Service) CreateProposal(ctx context.Context, a Actor, action string, pa
 	if mine >= maxPending {
 		return none, &Error{Code: CodeRateLimited, Message: "Too many proposals are still open"}
 	}
-	var summary, risk string
-	var affected []string
-	if label := manualActions[action]; label != "" {
-		var p struct {
-			ServerID string `json:"server_id"`
-			Target   string `json:"target"`
-		}
-		if err := decode(params, &p); err != nil {
-			return none, err
-		}
-		if !a.sees(p.ServerID) {
-			return none, ErrNotFound
-		}
-		v, err := s.store.Server(ctx, p.ServerID)
-		if err != nil {
-			return none, lookup(err)
-		}
-		affected = []string{v.ID}
-		target, err := manualTarget(action, p.Target)
-		if err != nil {
-			return none, err
-		}
-		summary, risk = label+" on "+v.Name+": "+target, "Must be done by hand"
-	} else {
-		b, err := s.newBuilder(ctx, a, action, reason)
-		if err != nil {
-			return none, lookup(err)
-		}
-		if err := builders[action](b, params); err != nil {
-			return none, lookup(err)
-		}
-		affected, summary = b.plan.affected(), b.plan.Summary
-		var warnings []string
-		for _, w := range b.plan.Warnings {
-			warnings = append(warnings, w.Text)
-		}
-		risk = clean(strings.Join(warnings, "; "), 500)
+	b, err := s.newBuilder(ctx, a, action, reason)
+	if err != nil {
+		return none, lookup(err)
 	}
+	if err := builders[action](b, params); err != nil {
+		return none, lookup(err)
+	}
+	affected, summary := b.plan.affected(), b.plan.Summary
+	var warnings []string
+	for _, w := range b.plan.Warnings {
+		warnings = append(warnings, w.Text)
+	}
+	risk := clean(strings.Join(warnings, "; "), 500)
 	if slices.ContainsFunc(affected, func(id string) bool { return !a.sees(id) }) {
 		return none, forbidden("The proposal touches a server outside the client's scope")
 	}
@@ -324,24 +265,16 @@ func (s *Service) Proposals(ctx context.Context, a Actor, status string, p store
 	return out, nil
 }
 
-// CompleteProposal records that a person carried a manual proposal out. No
-// command is made.
+// CompleteProposal marks a proposal as done by hand. Every action has a
+// command now, so there is none a person may close without approving it.
 func (s *Service) CompleteProposal(ctx context.Context, a Actor, id string) error {
 	if err := s.change(ctx, a, store.RoleOperator); err != nil {
 		return err
 	}
-	p, err := s.pendingProposal(ctx, id)
-	if err != nil {
+	if _, err := s.pendingProposal(ctx, id); err != nil {
 		return err
 	}
-	if manualActions[p.Action] == "" {
-		return conflict("This proposal needs approval, it cannot be marked done by itself")
-	}
-	if err := s.store.DecideProposal(ctx, id, store.ProposalApproved, a.label()); err != nil {
-		return lookup(err)
-	}
-	s.changed("proposal", id)
-	return s.audit(ctx, a, "proposal.done", id, p.Summary)
+	return conflict("This proposal needs approval, it cannot be marked done by itself")
 }
 
 // RejectProposal turns a proposal down.

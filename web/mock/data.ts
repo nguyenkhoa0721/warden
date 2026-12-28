@@ -244,7 +244,7 @@ export const db = {
       created_at: ago(4),
       expires_at: ago(-26),
       status: 'pending',
-      manual: true,
+      manual: false,
     },
     {
       id: 'prp_1',

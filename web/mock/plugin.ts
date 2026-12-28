@@ -169,7 +169,19 @@ function metrics(range: string): T.Metrics {
   return {
     resolution_seconds: step,
     at,
-    series: { cpu: wave(30, 15), memory: wave(55, 4), disk: wave(60, 1), net_rx: wave(400_000, 90_000), net_tx: wave(150_000, 40_000), load1: wave(1, 0.5) },
+    series: {
+      cpu: wave(30, 15),
+      memory: wave(55, 4),
+      disk: wave(60, 1),
+      net_rx: wave(400_000, 90_000),
+      net_tx: wave(150_000, 40_000),
+      load1: wave(1, 0.5),
+      swap: wave(300_000_000, 40_000_000),
+      disk_read: wave(2_000_000, 900_000),
+      disk_write: wave(800_000, 300_000),
+      steal: wave(2, 1.5),
+      inodes: wave(22, 1),
+    },
     changes: db.changes.slice(0, 2),
   }
 }
@@ -254,7 +266,18 @@ const serverRows: Record<string, (sid: string) => unknown[]> = {
     },
   ],
   jobs: () => [
-    { id: 'j1', kind: 'cron', untrusted: { name: 'deploy crontab', schedule: '*/5 * * * *', command: '/tmp/.x/kworker', user: 'deploy' } },
+    {
+      id: 'j1',
+      kind: 'cron',
+      untrusted: {
+        name: 'deploy crontab',
+        schedule: '*/5 * * * *',
+        command: '/tmp/.x/kworker',
+        user: 'deploy',
+        path: '/var/spool/cron/crontabs/deploy',
+        sha256: 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c',
+      },
+    },
     { id: 'j2', kind: 'service', untrusted: { name: 'nginx.service', schedule: '', command: '/usr/sbin/nginx' } },
   ],
 }
@@ -269,11 +292,63 @@ const settings: T.Settings = {
     quiet_end: '06:00',
   },
   integrations: { coolify_url: 'https://coolify.example.com', coolify_token: { set: false } },
-  detect: { auto_freeze: false },
+  detect: { auto_freeze: false, disk_percent: 85, overrides: '[{"scope":"group","id":"grp_db","disk_percent":75}]' },
   network: { admin_cidrs: '203.0.113.10/32', mcp_cidrs: '' },
 }
 
+const finding = (title: string, untrusted: Record<string, string>, level = 'warning') => ({ level, title, untrusted })
+const checkFindings: Record<T.CheckName, T.CheckResult['findings']> = {
+  pending_updates: [
+    finding('Security update', { package: 'openssl', installed: '3.0.15-1', available: '3.0.16-1' }),
+    finding('Security update', { package: 'openssh-server', installed: '1:9.2p1-2', available: '1:9.2p1-2+deb12u5' }),
+  ],
+  ssh_keys: [
+    finding('', { user: 'root', type: 'ssh-ed25519', fingerprint: 'SHA256:2vYb1Zr9h0mF3m5c0e8m1kQk7mXl0d0r6xq2y8pG1aU', comment: 'linh@laptop' }, 'ok'),
+    finding('Key not seen before', { user: 'deploy', type: 'ssh-rsa', fingerprint: 'SHA256:9aTq4Jm2n7sVdYc1uLk0wPz8rEo3bXi5hGfQtN6yMsA', comment: 'unknown' }),
+  ],
+  waf_requests: [
+    finding('Blocked request', { at: ago(12), rule: 'crowdsecurity/vpatch-env-access', source_ip: '192.0.2.66', events: '14', message: 'GET /.env' }),
+    finding('Blocked request', { at: ago(95), rule: 'crowdsecurity/vpatch-git-config', source_ip: '2001:db8::5', events: '2', message: 'GET /.git/config' }),
+  ],
+}
+const checks = new Map<string, T.CheckResult>()
+
+const recordings: T.TerminalRecording[] = [
+  { id: 'trm_a', server_id: 'srv_5', server_name: 'db-tortoise', login: 'root', actor: 'Linh', started_at: ago(90), size_bytes: 18_400 },
+  { id: 'trm_b', server_id: 'srv_3', server_name: 'web-bamboo', login: 'deploy', actor: 'Minh', started_at: ago(3000), size_bytes: 2_100 },
+]
+const cast = [
+  JSON.stringify({ version: 2, width: 80, height: 24, timestamp: 0 }),
+  ...[
+    [0.2, '$ '],
+    [1.2, 'uptime\r\n'],
+    [1.6, ' 10:14:02 up 12 days,  load average: 0.21\r\n$ '],
+    [60, 'systemctl status nginx\r\n'],
+    [60.5, '\x1b[32mactive (running)\x1b[0m\r\n$ '],
+    [63, 'exit\r\n'],
+  ].map(([at, text]) => JSON.stringify([at, 'o', text])),
+].join('\n')
+
 const routes: [string, RegExp, Handler][] = [
+  [
+    'POST',
+    /^\/servers\/(\w+)\/checks\/(pending_updates|ssh_keys|waf_requests)$/,
+    ({ m }) => {
+      const check = m[2] as T.CheckName
+      const operation_id = id('op')
+      const key = `${m[1]}/${check}`
+      checks.set(key, { check, status: 'running', operation_id, findings: null })
+      setTimeout(() => checks.set(key, { check, status: 'succeeded', operation_id, collected_at: ago(0), findings: checkFindings[check] }), 1200)
+      return { operation_id }
+    },
+  ],
+  [
+    'GET',
+    /^\/servers\/(\w+)\/checks\/(pending_updates|ssh_keys|waf_requests)$/,
+    ({ m }) => checks.get(`${m[1]}/${m[2]}`) ?? { check: m[2], status: 'none', findings: null },
+  ],
+  ['GET', /^\/terminal-recordings$/, () => items(recordings)],
+  ['GET', /^\/terminal-recordings\/(\w+)$/, ({ m }) => (recordings.some((r) => r.id === m[1]) ? { id: m[1], cast } : 404)],
   ['GET', /^\/session$/, () => (signedIn ? { user: { id: 'usr_1', name: 'Linh', role: 'owner' }, hub: { standby: false, version: 'mock', term: 1 } } : 401)],
   ['GET', /^\/setup$/, () => ({ needed: false })],
   ['POST', /^\/setup\/begin$/, () => ({ creation_options: {} })],

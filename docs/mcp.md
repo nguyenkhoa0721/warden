@@ -75,7 +75,13 @@ Any Streamable HTTP client works: request a token at `/oauth/token`, and send `A
 
 **read**: `list_servers`, `get_server_health`, `query_metrics`, `list_incidents`, `get_incident`, `list_logins`, `list_file_changes`, `list_processes`, `list_scheduled_jobs`, `get_firewall_policy`, `explain_connection`, `list_bans`, `get_security_posture`, `list_changes`, `list_firewall_suggestions`, `simulate_firewall_change`.
 
-**propose** (includes read): `propose_firewall_change`, `propose_kill_process`, `propose_unfreeze`, `propose_restart_service`, `propose_remove_ssh_key`, `propose_remove_job`, `propose_update_packages`, `propose_isolate_server`. A proposal waits for a person to approve it with a passkey, and expires after 30 minutes. Removing a key, removing a job and updating packages only show instructions to the user.
+**propose** (includes read): `propose_firewall_change`, `propose_kill_process`, `propose_unfreeze`, `propose_restart_service`, `propose_remove_ssh_key`, `propose_remove_job`, `propose_update_packages`, `propose_isolate_server`. A proposal waits for a person to approve it with a passkey, and expires after 30 minutes. Once approved, Warden carries it out.
+
+| Tool | Arguments besides `reason` |
+|---|---|
+| `propose_remove_ssh_key` | `server_id`, `user`, `fingerprint` (`SHA256:...`). The server refuses to remove root's last key |
+| `propose_remove_job` | `server_id`, `path`, `sha256`, both from `list_scheduled_jobs`. The job file moves into quarantine; refused if its content changed, and for protected jobs |
+| `propose_update_packages` | `server_ids`, and optionally `packages` (at most 100); without it, every pending security update. Servers are updated in stages and services may restart |
 
 **act** (off by default; each tool name must be listed):
 

@@ -30,7 +30,10 @@ type Notification struct {
 	Severity   wardenv1.Severity
 	ServerID   string
 	IncidentID string
-	Title      string // Vietnamese; untrusted parts are already quoted
+	// Subject tells notifications of one kind and server apart, so that they
+	// are not merged as repeats.
+	Subject string
+	Title   string // Vietnamese; untrusted parts are already quoted
 }
 
 // Notifier delivers notifications. Notify must not block for long.

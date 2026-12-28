@@ -11,6 +11,7 @@ import (
 
 	wardenv1 "warden/gen/warden/v1"
 	"warden/internal/agent/check"
+	"warden/internal/agent/remediate"
 	"warden/internal/agent/update"
 	"warden/internal/agent/watch"
 	"warden/internal/signer/sshprincipal"
@@ -52,6 +53,14 @@ func (a *Agent) execute(ctx context.Context, cmd *wardenv1.Command, j job) outco
 	}
 	needMesh := func(f func() outcome) outcome {
 		if a.deps.Mesh == nil {
+			return done(errUnavailable)
+		}
+		return f()
+	}
+	needRemediator := func(f func() outcome) outcome {
+		// The worker already refuses these in safe mode; this is the second
+		// lock on commands that change the server.
+		if a.deps.Remediator == nil || a.safe {
 			return done(errUnavailable)
 		}
 		return f()
@@ -139,6 +148,14 @@ func (a *Agent) execute(ctx context.Context, cmd *wardenv1.Command, j job) outco
 		return needResponder(func() outcome { return done(rsp.Kill(ctx, b.KillProcess.GetProcess())) })
 	case *wardenv1.Command_RestartUnit:
 		return needResponder(func() outcome { return done(rsp.RestartUnit(ctx, b.RestartUnit.GetUnit())) })
+	case *wardenv1.Command_RemoveSshKey:
+		return needRemediator(func() outcome {
+			return report(a.deps.Remediator.RemoveSSHKey(ctx, b.RemoveSshKey.GetUser(), b.RemoveSshKey.GetFingerprint()))
+		})
+	case *wardenv1.Command_RemoveJob:
+		return needRemediator(func() outcome {
+			return report(a.deps.Remediator.RemoveJob(ctx, b.RemoveJob.GetPath(), b.RemoveJob.GetSha256()))
+		})
 	case *wardenv1.Command_CollectSnapshot:
 		return needResponder(func() outcome {
 			snapshot, err := rsp.Snapshot(ctx)
@@ -230,6 +247,99 @@ func (a *Agent) checkRunning(id string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.checking == id
+}
+
+// startUpdate installs packages beside the worker, as startCheck runs a check:
+// it takes many minutes. The installation itself runs in a unit of its own and
+// goes on if the agent stops.
+func (a *Agent) startUpdate(ctx context.Context, id string, packages []string) {
+	const kind = "update_packages"
+	refused := func(err error) {
+		a.complete(id, kind, wardenv1.CommandResult_STATUS_FAILED, watch.Clean(err.Error(), maxReason), nil)
+	}
+	if err := a.mayUpdate(ctx); err != nil {
+		refused(err)
+		return
+	}
+	a.mu.Lock()
+	busy := a.updating != ""
+	if !busy {
+		a.updating = id
+	}
+	a.mu.Unlock()
+	if busy {
+		refused(remediate.ErrBusy)
+		return
+	}
+	if err := a.journal.detach(); err != nil {
+		a.log.Error("record the running update", "error", err)
+	}
+	a.checks.Add(1)
+	go func() {
+		defer a.checks.Done()
+		defer a.updateDone(id)
+		uctx, cancel := context.WithTimeout(ctx, timeoutFor(kind))
+		defer cancel()
+		var out []byte
+		err := guard(uctx, func(ctx context.Context) error {
+			res, err := a.deps.Remediator.UpdatePackages(ctx, packages)
+			out, _ = json.Marshal(res) // strings only
+			return err
+		}, a.log)
+		if ctx.Err() != nil {
+			return // the journal reports it after the restart
+		}
+		status, reason := wardenv1.CommandResult_STATUS_SUCCEEDED, ""
+		if err != nil {
+			a.log.Warn("package update failed", "error", err)
+			status, reason = wardenv1.CommandResult_STATUS_FAILED, watch.Clean(err.Error(), maxReason)
+		}
+		if len(out) > maxOutput {
+			out = nil
+		}
+		a.complete(id, kind, status, reason, out)
+	}()
+}
+
+// mayUpdate refuses an installation while something that must be able to roll
+// back is under way: packages can restart sshd or the network.
+func (a *Agent) mayUpdate(ctx context.Context) error {
+	if a.deps.Remediator == nil || a.safe {
+		return errUnavailable
+	}
+	if a.deps.Updater != nil {
+		st, err := a.deps.Updater.State()
+		if err != nil {
+			return fmt.Errorf("read the agent update state: %w", err)
+		}
+		if st.Status == update.Pending {
+			return errors.New("an agent update is in progress")
+		}
+	}
+	if a.deps.Firewall != nil {
+		st, err := a.deps.Firewall.Status(ctx)
+		if err != nil {
+			return fmt.Errorf("read the firewall state: %w", err)
+		}
+		if st.Pending {
+			return errors.New("a firewall change awaits confirmation")
+		}
+	}
+	return nil
+}
+
+func (a *Agent) updateDone(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.updating == id {
+		a.updating = ""
+	}
+}
+
+func (a *Agent) updateRunning(id string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.updating == id
 }
 
 // applyReport tells the person who is asked to keep a change what is known

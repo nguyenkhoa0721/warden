@@ -2,6 +2,8 @@ package check_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 
 	"warden/internal/agent/check"
 	"warden/internal/agent/dockerapi"
@@ -228,7 +232,75 @@ func TestRefusals(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Error(err)
 	}
-	if len(check.Names()) != 6 || !slices.IsSorted(check.Names()) {
+	if len(check.Names()) != 8 || !slices.IsSorted(check.Names()) {
 		t.Error(check.Names())
+	}
+}
+
+func TestSSHKeys(t *testing.T) {
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ssh.NewPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
+	r, root := setup(t, check.Options{})
+	write(t, root, "etc/passwd", "root:x:0:0::/root:/bin/bash\nann:x:1:1::/home/ann:/bin/sh\neve:x:2:2::/home/eve:/bin/sh\nsvc:x:3:3::/home/svc:/usr/sbin/nologin\n")
+	write(t, root, "root/.ssh/authorized_keys", "# c\n"+line+" admin@laptop\nnot a key\n")
+	write(t, root, "home/svc/.ssh/authorized_keys", line+"\n")
+	write(t, root, "home/ann/x", "")
+	write(t, root, "home/eve/.ssh/x", "")
+	// A user points at root's keys.
+	if err := os.Symlink("../../root/.ssh", filepath.Join(root, "home/ann/.ssh")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../../root/.ssh/authorized_keys", filepath.Join(root, "home/eve/.ssh/authorized_keys")); err != nil {
+		t.Fatal(err)
+	}
+	res, got := run(t, r, check.SSHKeys, "user", "type", "fingerprint", "comment")
+	expect(t, got,
+		"warning|SSH keys could not be read safely|ann,,,",
+		"warning|SSH keys could not be read safely|eve,,,",
+		"info|SSH key is authorized|root,ssh-ed25519,"+ssh.FingerprintSHA256(key)+",admin@laptop",
+		// An account without a shell can still forward connections.
+		"info|SSH key is authorized|svc,ssh-ed25519,"+ssh.FingerprintSHA256(key)+",")
+	b, _ := json.Marshal(res)
+	if strings.Contains(string(b), strings.Fields(line)[1]) {
+		t.Error("key material in the result")
+	}
+}
+
+func TestWAFRequests(t *testing.T) {
+	var args []string
+	r, root := setup(t, check.Options{Command: func(_ context.Context, program string, a ...string) ([]byte, error) {
+		args = append([]string{program}, a...)
+		return []byte(`[{"scenario":"x"}]`), nil
+	}})
+	_, got := run(t, r, check.WAFRequests, "rule")
+	expect(t, got, "info|CrowdSec is not installed|")
+	write(t, root, "usr/bin/cscli", "")
+	_, got = run(t, r, check.WAFRequests, "rule")
+	expect(t, got, "info|A web request matched a filtering rule|x")
+	if strings.Join(args, " ") != "/usr/bin/cscli alerts list --kind waf -o json --limit 100" {
+		t.Error(args)
+	}
+}
+
+func TestPendingSecurityUpdates(t *testing.T) {
+	r, root := setup(t, check.Options{Command: func(_ context.Context, program string, _ ...string) ([]byte, error) {
+		if program == "/usr/bin/rpm" {
+			return []byte("openssl.x86_64 3.0.7-25.el9\n"), nil
+		}
+		return []byte("RHSA-1 Important/Sec. openssl-1:3.0.7-27.el9.x86_64\nRHSA-2 Low/Sec.  openssl-1:3.0.7-27.el9.x86_64\n"), nil
+	}})
+	write(t, root, "usr/bin/dnf", "")
+	_, got := run(t, r, check.PendingUpdates, "package", "installed", "available")
+	expect(t, got, "warning|Security updates are not installed|openssl,3.0.7-25.el9,1:3.0.7-27.el9")
+	manager, names, err := r.PendingSecurityUpdates(context.Background())
+	if err != nil || manager != "dnf" || !slices.Equal(names, []string{"openssl"}) {
+		t.Error(manager, names, err)
 	}
 }

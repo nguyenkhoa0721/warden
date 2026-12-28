@@ -8,10 +8,12 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
+	"warden/internal/hub/detect"
 	"warden/internal/hub/gateway"
 	"warden/internal/hub/store"
 )
@@ -19,13 +21,16 @@ import (
 type settingKind int
 
 const (
-	kindText     settingKind = iota
-	kindURL                  // "" or an http(s) address
-	kindPort                 // 0 to 65535
-	kindSwitch               // true or false
-	kindClock                // "" or "15:04"
-	kindCIDRs                // addresses and ranges, comma separated
-	kindAdminSet             // the same, for who may reach SSH and is never banned
+	kindText      settingKind = iota
+	kindURL                   // "" or an http(s) address
+	kindPort                  // 0 to 65535
+	kindSwitch                // true or false
+	kindClock                 // "" or "15:04"
+	kindCIDRs                 // addresses and ranges, comma separated
+	kindAdminSet              // the same, for who may reach SSH and is never banned
+	kindPercent               // a metric alert's threshold
+	kindOverrides             // JSON, thresholds of servers and groups
+	kindSeverity              // "" or the least level a channel receives
 )
 
 // The widest range an administrator entry may be. A wider one would leave SSH
@@ -48,10 +53,19 @@ type settingSpec struct {
 // for the passkey whole: they decide who reaches the servers and whether they
 // are protected.
 var settingSpecs = map[string]settingSpec{
-	"network.admin_cidrs":      {kind: kindAdminSet, stepUp: true},
-	"network.mcp_cidrs":        {kind: kindCIDRs, stepUp: true},
-	"network.cloudflare_cidrs": {kind: kindCIDRs, stepUp: true, byHub: true},
-	"detect.auto_freeze":       {kind: kindSwitch, stepUp: true},
+	"network.admin_cidrs":       {kind: kindAdminSet, stepUp: true},
+	"network.mcp_cidrs":         {kind: kindCIDRs, stepUp: true},
+	"network.cloudflare_cidrs":  {kind: kindCIDRs, stepUp: true, byHub: true},
+	"detect.auto_freeze":        {kind: kindSwitch, stepUp: true},
+	detect.SettingDiskPercent:   {kind: kindPercent, stepUp: true},
+	detect.SettingMemoryPercent: {kind: kindPercent, stepUp: true},
+	detect.SettingInodePercent:  {kind: kindPercent, stepUp: true},
+	detect.SettingOverrides:     {kind: kindOverrides, stepUp: true},
+
+	"alerts.telegram_min_severity": {kind: kindSeverity, stepUp: true},
+	"alerts.slack_min_severity":    {kind: kindSeverity, stepUp: true},
+	"alerts.webhook_min_severity":  {kind: kindSeverity, stepUp: true},
+	"alerts.email_min_severity":    {kind: kindSeverity, stepUp: true},
 
 	"alerts.telegram_bot_token": {secret: true, stepUp: true},
 	"alerts.telegram_chat_id":   {stepUp: true},
@@ -157,11 +171,40 @@ func (spec settingSpec) encode(value any) ([]byte, error) {
 			return nil, invalid("Port is not valid")
 		}
 		return json.Marshal(int(n))
+	case kindPercent:
+		n, ok := value.(float64)
+		switch v := value.(type) {
+		case int:
+			n, ok = float64(v), true
+		case string:
+			i, err := strconv.Atoi(v)
+			n, ok = float64(i), err == nil
+		}
+		if !ok || n < detect.MinPercent || n > detect.MaxPercent || n != float64(int(n)) {
+			return nil, invalid("A threshold is a whole number from %d to %d", detect.MinPercent, detect.MaxPercent)
+		}
+		return json.Marshal(int(n))
+	case kindOverrides:
+		if !isText {
+			return nil, invalid("Value is not valid")
+		}
+		list, err := detect.ParseOverrides(text)
+		if err != nil {
+			return nil, invalid("Threshold overrides are not valid: %s", err)
+		}
+		if list == nil {
+			list = []detect.Override{}
+		}
+		return json.Marshal(list)
 	}
 	if !isText || len(text) > 4096 {
 		return nil, invalid("Value is not valid")
 	}
 	switch spec.kind {
+	case kindSeverity:
+		if !slices.Contains([]string{"", "info", "warning", "critical"}, text) {
+			return nil, invalid("Level must be info, warning or critical")
+		}
 	case kindCIDRs, kindAdminSet:
 		return encodeCIDRs(text, spec.kind == kindAdminSet)
 	case kindClock:

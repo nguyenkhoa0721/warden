@@ -53,7 +53,6 @@ type integrations struct {
 
 	mu            sync.Mutex
 	lastAuditHead time.Time
-	probeDown     map[string]bool
 }
 
 func criticalAlert(key, title, body string) alert.Alert {
@@ -81,7 +80,8 @@ func (in *integrations) Notify(_ context.Context, v gateway.Notification) {
 			return
 		}
 	}
-	a := alert.Alert{Severity: alert.Critical, Key: v.Kind + " " + v.ServerID + " " + v.IncidentID, Title: v.Title}
+	a := alert.Alert{Severity: alert.Critical, Key: v.Kind + " " + v.ServerID + " " + v.IncidentID + " " + v.Subject,
+		Title: v.Title}
 	switch v.Severity {
 	case wardenv1.Severity_SEVERITY_INFO:
 		a.Severity = alert.Info
@@ -278,7 +278,7 @@ func (in *integrations) alertSettings(ctx context.Context) ([]alert.Route, alert
 			in.n.app.log.Warn("alert channel not set up", "channel", name, "error", err)
 			return
 		}
-		routes = append(routes, alert.Route{Channel: c, MinSeverity: alert.Info})
+		routes = append(routes, alert.Route{Channel: c, MinSeverity: minSeverity(get(name + "_min_severity"))})
 	}
 	if token, chat := get("telegram_bot_token"), get("telegram_chat_id"); token != "" && chat != "" {
 		c, err := alert.NewTelegram(alert.TelegramConfig{HTTP: in.n.app.cfg.AlertHTTP, Token: token, ChatID: chat})
@@ -312,6 +312,18 @@ func (in *integrations) alertSettings(ctx context.Context) ([]alert.Route, alert
 		return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute
 	}
 	return routes, alert.QuietHours{Start: clock(get("quiet_start")), End: clock(get("quiet_end"))}
+}
+
+// minSeverity reads a channel's level; anything unknown lets everything
+// through, as an alert too many is better than one too few.
+func minSeverity(v string) alert.Severity {
+	switch v {
+	case "warning":
+		return alert.Warning
+	case "critical":
+		return alert.Critical
+	}
+	return alert.Info
 }
 
 // Allowed implements ops.Probes: refuse what the prober would never dial. A
@@ -356,27 +368,88 @@ func (in *integrations) targets() []probe.Target {
 }
 
 func (in *integrations) probed(r probe.Result) {
-	err := in.n.store.RecordProbeResult(in.n.ctx, store.ProbeResult{ProbeID: r.TargetID, At: r.CheckedAt, Up: r.Up,
+	ctx := in.n.ctx
+	err := in.n.store.RecordProbeResult(ctx, store.ProbeResult{ProbeID: r.TargetID, At: r.CheckedAt, Up: r.Up,
 		StatusCode: r.StatusCode, Latency: r.Latency, CertExpiresAt: r.CertExpiresAt, Error: r.Error})
+	var history []store.ProbeResult
+	var p store.Probe
+	// The stored history is the only state, so that a restart neither repeats an
+	// alert nor forgets one, and a deleted probe leaves nothing behind.
+	if err == nil {
+		history, err = in.n.store.RecentProbeResults(ctx, r.TargetID, probeFailures+1)
+	}
+	verdict, since := probeVerdict(history)
+	if err == nil && verdict != probeQuiet {
+		p, err = in.n.store.Probe(ctx, r.TargetID)
+	}
 	if err != nil {
 		// Deleted while it was being checked, or the hub is stopping.
-		if !errors.Is(err, store.ErrNotFound) && in.n.ctx.Err() == nil {
+		if !errors.Is(err, store.ErrNotFound) && ctx.Err() == nil {
 			in.n.app.log.Warn("record probe", "error", err)
 		}
 		return
 	}
-	in.mu.Lock()
-	was := in.probeDown[r.TargetID]
-	if r.Up {
-		delete(in.probeDown, r.TargetID)
-	} else if len(in.probeDown) < 1000 {
-		in.probeDown[r.TargetID] = true
+	if verdict == probeQuiet {
+		return
 	}
-	in.mu.Unlock()
-	if !r.Up && !was {
-		in.n.alert(alert.Alert{Severity: alert.Warning, Key: "probe " + r.TargetID, Path: "/readiness",
-			Title: "Service does not respond", Body: r.Error})
+	// Recovery has the level of the alert, so that whoever got one gets both.
+	a := alert.Alert{Severity: alert.Warning, Path: "/readiness",
+		Key:   "probe " + r.TargetID + " " + strconv.FormatInt(since.UnixMilli(), 10),
+		Title: "Service does not respond: " + probeLabel(p), Body: r.Error}
+	if verdict == probeRecovered {
+		a.Key, a.Title = "probe up "+r.TargetID+" "+strconv.FormatInt(since.UnixMilli(), 10),
+			"Service responds again: "+probeLabel(p)
+		a.Body = ""
 	}
+	in.n.alert(a)
+}
+
+// probeFailures is how many checks in a row must fail before anyone is told.
+const probeFailures = 3
+
+type probeState int
+
+const (
+	probeQuiet probeState = iota
+	probeDown
+	probeRecovered
+)
+
+// probeVerdict says what the newest result changes, given the last
+// probeFailures+1 results, newest first. since identifies the outage: the first
+// failure for an alert, the recovery otherwise.
+func probeVerdict(history []store.ProbeResult) (probeState, time.Time) {
+	failed := func(list []store.ProbeResult) int {
+		n := 0
+		for n < len(list) && !list[n].Up {
+			n++
+		}
+		return n
+	}
+	switch {
+	case len(history) == 0:
+	case !history[0].Up && failed(history) == probeFailures:
+		return probeDown, history[probeFailures-1].At
+	case history[0].Up && failed(history[1:]) >= probeFailures:
+		return probeRecovered, history[0].At
+	}
+	return probeQuiet, time.Time{}
+}
+
+// probeLabel names a probe in an alert. Of its address only what cannot hold a
+// password or a token is repeated: the scheme and host, or host and port.
+func probeLabel(p store.Probe) string {
+	address := p.Address
+	if probe.Kind(p.Kind) == probe.HTTP {
+		u, err := url.Parse(address)
+		if err != nil || u.Host == "" {
+			return p.Name
+		}
+		address = u.Scheme + "://" + u.Host
+	} else if _, _, err := net.SplitHostPort(address); err != nil || strings.ContainsAny(address, "@/?") {
+		return p.Name
+	}
+	return p.Name + " (" + address + ")"
 }
 
 // fromCoolify says whether an address may call the webhook.

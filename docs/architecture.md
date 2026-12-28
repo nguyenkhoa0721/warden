@@ -67,6 +67,8 @@ internal/hub/...     internal/signer         internal/agent/...
 | `internal/agent/watch` | Logins, files, jobs, accounts, ports, processes, miner indicators, Docker events, traps |
 | `internal/agent/mesh` | WireGuard interface, peers, path probing, relay |
 | `internal/agent/respond` | Freeze, unfreeze, kill, restart, evidence snapshot |
+| `internal/agent/remediate` | Install security updates, remove an SSH key, quarantine a job |
+| `internal/agent/safefs` | File access that follows no symlinks, for directories other users own |
 | `internal/agent/crowdsec` | Reads decisions from the local LAPI |
 | `internal/agent/runtime` | Enrollment, hub connections, command dispatch, module supervision, safe mode, self-update |
 | `internal/hub/store` | SQLite schema, migrations, queries, field encryption, audit chain |

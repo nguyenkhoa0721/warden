@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	wardenv1 "warden/gen/warden/v1"
+	"warden/internal/agent/remediate"
 	"warden/internal/agent/watch"
 	"warden/internal/command"
 	"warden/internal/core"
@@ -43,11 +44,15 @@ var timeouts = map[string]time.Duration{
 	"collect_snapshot": 20 * time.Second,
 	"freeze_workload":  time.Minute,
 	"restart_unit":     70 * time.Second,
+	"remove_job":       3 * time.Minute, // stopping a unit can take a while
 	"test_path":        45 * time.Second,
 	"isolate_server":   time.Minute,
 	"update_agent":     5 * time.Minute,
 	"set_app_sec":      4 * time.Minute,
 	"run_check":        11 * time.Minute, // verifying every package is slow
+	// Listing, installing and a little more, so that systemd's limit ends
+	// the installation before this one gives up on it.
+	"update_packages": remediate.UpdateRuntime + 10*time.Minute,
 }
 
 func timeoutFor(kind string) time.Duration { return or(timeouts[kind], 30*time.Second) }
@@ -147,7 +152,7 @@ func (a *Agent) process(ctx context.Context, j job) (restarting bool) {
 		a.journal.abandon()
 		// A hub that missed the answer asks again; repeat it rather than
 		// overwrite it with a refusal.
-		if errors.Is(err, command.ErrReplayed) && a.checkRunning(j.id) {
+		if errors.Is(err, command.ErrReplayed) && (a.checkRunning(j.id) || a.updateRunning(j.id)) {
 			return false // its result will come
 		}
 		if old, ok := a.journal.lookup(j.id); ok && errors.Is(err, command.ErrReplayed) {
@@ -161,6 +166,10 @@ func (a *Agent) process(ctx context.Context, j job) (restarting bool) {
 	kind := command.Kind(cmd)
 	if c := cmd.GetRunCheck(); c != nil {
 		a.startCheck(a.runCtx, cmd.GetId(), c.GetCheck())
+		return false
+	}
+	if c := cmd.GetUpdatePackages(); c != nil {
+		a.startUpdate(a.runCtx, cmd.GetId(), c.GetPackages())
 		return false
 	}
 	timeout := timeoutFor(kind)

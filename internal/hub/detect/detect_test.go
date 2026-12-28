@@ -234,7 +234,7 @@ func TestMonitorThresholds(t *testing.T) {
 	var got []string
 	step := func(mem, disk float64) {
 		now = now.Add(15 * time.Second)
-		for _, a := range m.Observe("s1", Sample{At: now, MemoryPercent: mem, Disks: []Disk{{"/", disk}}}) {
+		for _, a := range m.Observe("s1", Sample{At: now, MemoryPercent: mem, Disks: []Disk{{Mount: "/", UsedPercent: disk}}}) {
 			got = append(got, fmt.Sprintf("%s %v %d", a.Kind, a.Firing, int(now.Sub(start).Minutes())))
 		}
 	}
@@ -273,7 +273,7 @@ func TestMonitorDiskPredictionAndOffline(t *testing.T) {
 	var got []Alert
 	for i := range 90 {
 		now = now.Add(time.Minute)
-		got = append(got, m.Observe("s1", Sample{At: now, Disks: []Disk{{"/", 40 + float64(i)*0.1}}})...)
+		got = append(got, m.Observe("s1", Sample{At: now, Disks: []Disk{{Mount: "/", UsedPercent: 40 + float64(i)*0.1}}})...)
 	}
 	if len(got) != 1 || got[0].Kind != AlertDiskFull || !got[0].Firing {
 		t.Fatalf("got %+v", got)

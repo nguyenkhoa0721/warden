@@ -3,7 +3,7 @@ import { useCan } from '../lib/queries'
 import { Tabs } from '../ui/controls'
 
 /** What happened on the servers, and what people did to the hub. */
-export function ActivityTabs({ current }: { current: 'changes' | 'audit' }) {
+export function ActivityTabs({ current }: { current: 'changes' | 'audit' | 'recordings' }) {
   const t = useT()
   // Only an owner may read the audit log; with one view there is nothing to switch.
   if (!useCan('owner')) return null
@@ -13,6 +13,7 @@ export function ActivityTabs({ current }: { current: 'changes' | 'audit' }) {
       items={[
         { to: '/changes', text: t('nav.changes'), current: current === 'changes' },
         { to: '/audit', text: t('nav.audit'), current: current === 'audit' },
+        { to: '/recordings', text: t('nav.recordings'), current: current === 'recordings' },
       ]}
     />
   )

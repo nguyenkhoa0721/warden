@@ -335,6 +335,10 @@ func protectedUnit(unit string) bool {
 		strings.HasPrefix(unit, "docker-")
 }
 
+// ProtectedUnit reports a unit of the system manager that nothing acts on: what
+// keeps the server reachable, running and observed, sessions and containers.
+func ProtectedUnit(unit string) bool { return protectedUnit(unit) }
+
 func (r *Responder) unitCgroup(ctx context.Context, unit string) (string, error) {
 	if !unitName.MatchString(unit) {
 		return "", ErrInvalid

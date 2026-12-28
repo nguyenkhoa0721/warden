@@ -286,6 +286,12 @@ func (s *Store) TerminalSessionByCertKeyID(ctx context.Context, keyID string) (T
 	return v, wrap("get terminal session", err)
 }
 
+// TerminalSession returns one session.
+func (s *Store) TerminalSession(ctx context.Context, id string) (TerminalSession, error) {
+	v, err := scanTerminal(s.core.r.QueryRowContext(ctx, terminalColumns+` WHERE id = ?`, id))
+	return v, wrap("get terminal session", err)
+}
+
 // TerminalSessions lists sessions, newest first.
 func (s *Store) TerminalSessions(ctx context.Context, p PageRequest) (Page[TerminalSession], error) {
 	out, err := page(ctx, s.core.r, p, terminalColumns, where{}, "started_at", "id", scanTerminal,

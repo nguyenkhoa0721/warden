@@ -202,3 +202,17 @@ func TestOriginRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestAChannelNeverGetsLessThanItsLevel(t *testing.T) {
+	a := newFake("a", 0)
+	d, _ := start(t, alert.Options{Routes: []alert.Route{{a, alert.Critical}}})
+	d.Notify(alert.Alert{Severity: alert.Warning, Title: "disk"})
+	d.Notify(alert.Alert{Severity: alert.Critical, Title: "trap"})
+	if m := recv(t, a); m.Title != "trap" || a.count() != 1 {
+		t.Fatalf("got %q after %d attempts", m.Title, a.count())
+	}
+	// The test button still reaches it, at whatever level.
+	if r := d.Test(context.Background()); len(r) != 1 || r[0].Err != nil {
+		t.Fatalf("%v", r)
+	}
+}

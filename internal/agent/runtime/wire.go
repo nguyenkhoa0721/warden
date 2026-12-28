@@ -26,6 +26,7 @@ import (
 	"warden/internal/agent/dockerapi"
 	"warden/internal/agent/firewall"
 	"warden/internal/agent/mesh"
+	"warden/internal/agent/remediate"
 	"warden/internal/agent/respond"
 	"warden/internal/agent/update"
 	"warden/internal/agent/watch"
@@ -223,7 +224,22 @@ func Open(cfg Config, host HostOptions) (*Agent, error) {
 	if docker != nil {
 		options.Docker = docker
 	}
-	deps.Checks = datedChecks{check.New(options), a.baseline}
+	checks := check.New(options)
+	deps.Checks = datedChecks{checks, a.baseline}
+	if goruntime.GOOS == "linux" {
+		deps.Remediator = remediate.New(remediate.Options{
+			StateDir: cfg.StateDir, Systemd: remediate.NewSystemd(), Pending: checks.PendingSecurityUpdates,
+			Own: a.own, Now: now, Log: log,
+			Started: func(unit string, within time.Duration) {
+				// There is no timer, only the service, whose file is what
+				// gets recorded.
+				name := strings.TrimSuffix(unit, ".service")
+				if err := a.own.CreatedUnit(name, within+unitSlack); err != nil {
+					log.Debug("update unit not fully announced", "error", err)
+				}
+			},
+		})
+	}
 
 	a.AddModule(Module{Name: "metrics", Run: func(ctx context.Context) error {
 		collector.Run(ctx, a.AddMetrics)

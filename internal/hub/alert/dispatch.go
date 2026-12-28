@@ -14,7 +14,8 @@ import (
 )
 
 // Route sends alerts of at least MinSeverity to a channel. A channel below the
-// threshold is still used when the others fail.
+// threshold gets nothing, except that a critical alert still tries it when
+// fewer than two others accept.
 type Route struct {
 	Channel     Channel
 	MinSeverity Severity
@@ -445,9 +446,13 @@ func (d *Dispatcher) deliver(ctx context.Context, q queued) {
 		case slices.Contains(q.delivered, r.Channel.Name()):
 		case q.m.Severity >= r.MinSeverity:
 			first = append(first, r.Channel)
-		default:
+		case q.m.Severity == Critical:
 			rest = append(rest, r.Channel)
 		}
+	}
+	// Every channel was set to hear only of worse.
+	if q.m.Severity != Critical && len(first) == 0 && len(q.delivered) == 0 {
+		return
 	}
 	want := 1
 	if q.m.Severity == Critical {
