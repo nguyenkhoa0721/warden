@@ -49,6 +49,26 @@ func (x *index) members(e Endpoint) []*Server {
 	return nil
 }
 
+// union returns each server the endpoints stand for once, ordered by ID.
+func (x *index) union(list []Endpoint) []*Server {
+	var out []*Server
+	for _, e := range list {
+		out = append(out, x.members(e)...)
+	}
+	slices.SortStableFunc(out, func(a, b *Server) int { return strings.Compare(a.ID, b.ID) })
+	return slices.Compact(out)
+}
+
+// hasSource reports whether the rule names a source of the type.
+func (r Rule) hasSource(t EndpointType) bool {
+	return slices.ContainsFunc(r.Sources, func(e Endpoint) bool { return e.Type == t })
+}
+
+// onlyServers reports whether every source is a server or a group.
+func (r Rule) onlyServers() bool {
+	return !slices.ContainsFunc(r.Sources, func(e Endpoint) bool { return e.Type != EndpointServer && e.Type != EndpointGroup })
+}
+
 func (x *index) name(id string) string {
 	if s := x.byID[id]; s != nil && s.Name != "" {
 		return s.Name
@@ -95,37 +115,39 @@ func (x *index) controllerAddrs(dst *Server) []netip.Prefix {
 // never appears in its own sources: local traffic is not filtered.
 func (x *index) ruleSources(r Rule, dst *Server) []netip.Prefix {
 	var out []netip.Prefix
-	switch r.Source.Type {
-	case EndpointAny:
-		if r.Path != PathWireGuard {
-			return []netip.Prefix{
-				netip.PrefixFrom(netip.IPv4Unspecified(), 0),
-				netip.PrefixFrom(netip.IPv6Unspecified(), 0),
+	for _, e := range r.Sources {
+		switch e.Type {
+		case EndpointAny:
+			if r.Path != PathWireGuard {
+				return []netip.Prefix{
+					netip.PrefixFrom(netip.IPv4Unspecified(), 0),
+					netip.PrefixFrom(netip.IPv6Unspecified(), 0),
+				}
 			}
-		}
-	case EndpointCIDR:
-		if p, err := parseCIDR(r.Source.Value); err == nil && r.Path != PathWireGuard {
-			out = append(out, p)
-		}
-	case EndpointList:
-		if r.Path == PathWireGuard {
-			break
-		}
-		switch r.Source.Value {
-		case ListAdmins:
-			out = usablePrefixes(x.fleet.Admins)
-		case ListCloudflare:
-			out = usablePrefixes(x.fleet.Cloudflare)
-		}
-	case EndpointServer, EndpointGroup:
-		for _, src := range x.members(r.Source) {
-			if src.ID == dst.ID {
+		case EndpointCIDR:
+			if p, err := parseCIDR(e.Value); err == nil && r.Path != PathWireGuard {
+				out = append(out, p)
+			}
+		case EndpointList:
+			if r.Path == PathWireGuard {
 				continue
 			}
-			if r.Path != PathWireGuard {
-				out = append(out, sourceAddrs(src, dst)...)
-			} else if dst.MeshIP.IsValid() {
-				out = append(out, hostPrefixes([]netip.Addr{src.MeshIP})...)
+			switch e.Value {
+			case ListAdmins:
+				out = append(out, usablePrefixes(x.fleet.Admins)...)
+			case ListCloudflare:
+				out = append(out, usablePrefixes(x.fleet.Cloudflare)...)
+			}
+		case EndpointServer, EndpointGroup:
+			for _, src := range x.members(e) {
+				if src.ID == dst.ID {
+					continue
+				}
+				if r.Path != PathWireGuard {
+					out = append(out, sourceAddrs(src, dst)...)
+				} else if dst.MeshIP.IsValid() {
+					out = append(out, hostPrefixes([]netip.Addr{src.MeshIP})...)
+				}
 			}
 		}
 	}
@@ -159,8 +181,8 @@ func (x *index) meshPairs(rules []Rule) map[string]map[string]bool {
 		if r.Path != PathWireGuard {
 			continue
 		}
-		for _, dst := range x.members(r.Target) {
-			for _, src := range x.members(r.Source) {
+		for _, dst := range x.union(r.Targets) {
+			for _, src := range x.union(r.Sources) {
 				if src.ID != dst.ID && src.MeshIP.IsValid() && dst.MeshIP.IsValid() {
 					link(src.ID, dst.ID)
 					link(dst.ID, src.ID)

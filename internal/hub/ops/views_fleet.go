@@ -472,7 +472,7 @@ func (s *Service) deletable(ctx context.Context, v store.Server) error {
 			e.Type == policy.EndpointGroup && slices.Contains(v.GroupIDs, e.Value)
 	}
 	for _, r := range expectedRules(cur.Rules, open) {
-		if names(r.Source) || names(r.Target) {
+		if slices.ContainsFunc(r.Sources, names) || slices.ContainsFunc(r.Targets, names) {
 			return conflict("Rule %s still refers to this server: remove the rule and apply the firewall first", clean(r.Name, 100))
 		}
 	}
@@ -533,6 +533,14 @@ func (s *Service) UpdateGroup(ctx context.Context, a Actor, id string, name *str
 func (s *Service) DeleteGroup(ctx context.Context, a Actor, id string) error {
 	if err := s.change(ctx, a, store.RoleOperator); err != nil {
 		return err
+	}
+	// A rule naming a group that is gone would silently stop matching anything.
+	used, err := s.ruleGroups(ctx)
+	if err != nil {
+		return err
+	}
+	if used[id] {
+		return conflict("A firewall rule still uses this group: remove it from the rule and apply the firewall first")
 	}
 	if err := s.store.DeleteGroup(ctx, id); err != nil {
 		return lookup(err)

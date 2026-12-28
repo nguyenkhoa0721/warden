@@ -863,3 +863,20 @@ func TestAServerThatMissedATakeoverCanBeLed(t *testing.T) {
 	agent.Result(repeated, wardenv1.CommandResult_STATUS_REJECTED, "stale leadership term")
 	w.status(again.OperationID, store.OpSucceeded)
 }
+
+// Deleting a group a rule names would leave the rule matching nothing.
+func TestUsedGroupIsNotDeleted(t *testing.T) {
+	w := newWorld(t, gatewaytest.Options{})
+	group, err := w.hub.Store.CreateGroup(w.ctx, "web")
+	must(t, err)
+	_, err = w.hub.Store.SavePolicy(w.ctx, 0, []policy.Rule{{ID: "web", Name: "web",
+		Sources: []policy.Endpoint{{Type: policy.EndpointAny}}, Targets: []policy.Endpoint{{Type: policy.EndpointGroup, Value: group.ID}},
+		Protocol: "tcp", Ports: "443", Path: policy.PathIP}}, "An", "test")
+	must(t, err)
+	if err := w.ops.DeleteGroup(w.ctx, w.owner.Actor, group.ID); err == nil {
+		t.Fatal("a group in use was deleted")
+	}
+	_, err = w.hub.Store.SavePolicy(w.ctx, 1, []policy.Rule{}, "An", "test")
+	must(t, err)
+	must(t, w.ops.DeleteGroup(w.ctx, w.owner.Actor, group.ID))
+}

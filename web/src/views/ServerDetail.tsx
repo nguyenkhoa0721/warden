@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Server as ServerIcon, SquareTerminal } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { ServerFirewall } from '../components/ServerFirewall'
 import { useApproval } from '../components/approval-context'
 import { Chart } from '../components/Chart'
 import { SshKeys, Updates, WebRequests } from '../components/ServerChecks'
@@ -24,6 +25,7 @@ import { Fact, Facts, Rows } from '../ui/list'
 
 const TABS: [string, Key][] = [
   ['charts', 'srv.charts'],
+  ['firewall', 'nav.firewall'],
   ['containers', 'srv.containers'],
   ['processes', 'srv.processes'],
   ['logins', 'srv.logins'],
@@ -576,7 +578,9 @@ export function ServerDetail() {
             </Callout>
           ) : null}
           <Tabs label={t('srv.tabs')} items={TABS.map(([path, key]) => ({ to: `/servers/${enc(id)}/${path}`, text: t(key), current: tab === path }))} />
-          {tab === 'containers' ? (
+          {tab === 'firewall' ? (
+            <ServerFirewall key={server.id} server={server} />
+          ) : tab === 'containers' ? (
             <Containers id={id} />
           ) : tab === 'processes' ? (
             <Processes id={id} />

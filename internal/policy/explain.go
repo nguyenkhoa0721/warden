@@ -103,7 +103,7 @@ func Explain(f Fleet, rules []Rule, from, to string, port uint16) Explanation {
 	var onPort []Rule
 	for _, r := range sortedRules(rules) {
 		ports, err := ParsePorts(r.Ports)
-		if err == nil && containsPort(ports, port) && slices.Contains(x.members(r.Target), dst) {
+		if err == nil && containsPort(ports, port) && slices.Contains(x.union(r.Targets), dst) {
 			onPort = append(onPort, r)
 		}
 	}
@@ -120,7 +120,7 @@ func Explain(f Fleet, rules []Rule, from, to string, port uint16) Explanation {
 		sources := x.ruleSources(r, dst)
 		matched := false
 		if r.Path == PathWireGuard {
-			matched = src != nil && slices.Contains(x.members(r.Source), src) && src.MeshIP.IsValid() && dst.MeshIP.IsValid() &&
+			matched = src != nil && slices.Contains(x.union(r.Sources), src) && src.MeshIP.IsValid() && dst.MeshIP.IsValid() &&
 				(addrErr != nil || addr == src.MeshIP)
 		} else {
 			matched = len(addrs) > 0 && slices.ContainsFunc(addrs, func(a netip.Prefix) bool {
@@ -153,17 +153,17 @@ func ProtectedRules(f Fleet) []Rule {
 	x := newIndex(f)
 	var out []Rule
 	for _, dst := range x.servers {
-		target := Endpoint{Type: EndpointServer, Value: dst.ID}
+		targets := []Endpoint{{Type: EndpointServer, Value: dst.ID}}
 		ports := PortRange{sshPort(dst), sshPort(dst)}.String()
 		out = append(out, Rule{
-			ID: "protected-admins-" + dst.ID, Name: "SSH from admin addresses", Source: Endpoint{Type: EndpointList, Value: ListAdmins},
-			Target: target, Protocol: "tcp", Ports: ports, Path: PathIP, Locked: true,
+			ID: "protected-admins-" + dst.ID, Name: "SSH from admin addresses", Sources: []Endpoint{{Type: EndpointList, Value: ListAdmins}},
+			Targets: targets, Protocol: "tcp", Ports: ports, Path: PathIP, Locked: true,
 		})
 		for _, c := range x.servers {
 			if c.IsController && c.ID != dst.ID {
 				out = append(out, Rule{
 					ID: "protected-controller-" + c.ID + "-" + dst.ID, Name: "SSH from management servers",
-					Source: Endpoint{Type: EndpointServer, Value: c.ID}, Target: target,
+					Sources: []Endpoint{{Type: EndpointServer, Value: c.ID}}, Targets: targets,
 					Protocol: "tcp", Ports: ports, Path: PathIP, Locked: true,
 				})
 			}

@@ -4,8 +4,17 @@ import { RuleForm } from '../src/components/RuleForm'
 import { validCIDR, validPorts, validateRule } from '../src/lib/rules'
 import type { Rule } from '../src/lib/types'
 
-const rule: Rule = { id: 'r', name: '', source: { type: 'any' }, target: { type: 'server', value: '' }, protocol: 'tcp', ports: '', path: 'ip', locked: false }
-const good: Rule = { ...rule, name: 'db', source: { type: 'server', value: 'a' }, target: { type: 'server', value: 'b' }, ports: '5432' }
+const rule: Rule = {
+  id: 'r',
+  name: '',
+  sources: [{ type: 'any' }],
+  targets: [{ type: 'server', value: '' }],
+  protocol: 'tcp',
+  ports: '',
+  path: 'ip',
+  locked: false,
+}
+const good: Rule = { ...rule, name: 'db', sources: [{ type: 'server', value: 'a' }], targets: [{ type: 'server', value: 'b' }], ports: '5432' }
 
 describe('rule validation', () => {
   it.each([
@@ -37,21 +46,43 @@ describe('rule validation', () => {
   })
   it('refuses WireGuard without servers at both ends, and a CIDR target', () => {
     expect(validateRule(good)).toEqual({})
-    expect(validateRule({ ...good, source: { type: 'any' }, path: 'wireguard' }).path).toBe('rule.errPath')
-    expect(validateRule({ ...good, target: { type: 'cidr', value: '10.0.0.0/8' } }).target).toBe('rule.errTarget')
+    expect(validateRule({ ...good, sources: [{ type: 'any' }], path: 'wireguard' }).path).toBe('rule.errPath')
+    expect(validateRule({ ...good, targets: [{ type: 'cidr', value: '10.0.0.0/8' }] }).target).toBe('rule.errTarget')
   })
-  it('shows errors and does not save an invalid rule', () => {
+  it('shows errors, then saves several targets by ID', async () => {
     const save = vi.fn()
-    render(<RuleForm rule={rule} servers={[{ id: 'b', name: 'db-tortoise' }]} groups={[]} isNew onSave={save} onClose={() => {}} />)
+    render(
+      <RuleForm
+        rule={{ ...rule, targets: [] }}
+        servers={[{ id: 'b', name: 'db-tortoise' }]}
+        groups={[{ id: 'g', name: 'web' }]}
+        isNew
+        onSave={save}
+        onClose={() => {}}
+      />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }))
     expect(screen.getByText('Enter a rule name.')).toBeTruthy()
     expect(screen.getByText(/Ports are 1 to 65535/)).toBeTruthy()
     expect(save).not.toHaveBeenCalled()
     fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), { target: { value: ' web ' } })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Target server' }), { target: { value: 'b' } })
+    fireEvent.click(screen.getByRole('button', { name: /Choose groups or servers/ }))
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'web' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'db-tortoise' }))
     fireEvent.change(screen.getByRole('textbox', { name: /Ports/ }), { target: { value: '80, 443' } })
     expect(screen.queryByRole('option', { name: 'WireGuard' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }))
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: 'web', ports: '80,443', path: 'ip' }))
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'web',
+        ports: '80,443',
+        path: 'ip',
+        sources: [{ type: 'any' }],
+        targets: [
+          { type: 'group', value: 'g' },
+          { type: 'server', value: 'b' },
+        ],
+      }),
+    )
   })
 })

@@ -152,8 +152,8 @@ export const db = {
     {
       id: 'p_coolify',
       name: 'SSH from management servers',
-      source: { type: 'server', value: 'srv_1' },
-      target: { type: 'group', value: 'grp_web' },
+      sources: [{ type: 'server', value: 'srv_1' }],
+      targets: [{ type: 'group', value: 'grp_web' }],
       protocol: 'tcp',
       ports: '22',
       path: 'ip',
@@ -164,8 +164,8 @@ export const db = {
     {
       id: 'r_web',
       name: 'Public web',
-      source: { type: 'any' },
-      target: { type: 'group', value: 'grp_web' },
+      sources: [{ type: 'any' }],
+      targets: [{ type: 'group', value: 'grp_web' }],
       protocol: 'tcp',
       ports: '80,443',
       path: 'ip',
@@ -174,8 +174,8 @@ export const db = {
     {
       id: 'r_db',
       name: 'App to database',
-      source: { type: 'group', value: 'grp_app' },
-      target: { type: 'group', value: 'grp_db' },
+      sources: [{ type: 'group', value: 'grp_app' }],
+      targets: [{ type: 'group', value: 'grp_db' }],
       protocol: 'tcp',
       ports: '5432',
       path: 'wireguard',
@@ -184,8 +184,8 @@ export const db = {
     {
       id: 'r_ssh',
       name: 'Admin SSH',
-      source: { type: 'list', value: 'admins' },
-      target: { type: 'server', value: 'srv_5' },
+      sources: [{ type: 'list', value: 'admins' }],
+      targets: [{ type: 'server', value: 'srv_5' }],
       protocol: 'tcp',
       ports: '22',
       path: 'ip',

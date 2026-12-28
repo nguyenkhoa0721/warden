@@ -29,19 +29,25 @@ export function validCIDR(text: string): boolean {
   return halves.length === 2 ? groups.length < 8 : groups.length === 8
 }
 
-/** WireGuard needs an agent at both ends. */
-export const canUseWireGuard = (source: Endpoint, target: Endpoint) => [source, target].every((e) => e.type === 'server' || e.type === 'group')
+const machine = (e: Endpoint) => e.type === 'server' || e.type === 'group'
 
-export type RuleErrorKey = 'rule.errName' | 'rule.errSource' | 'rule.errTarget' | 'rule.errPorts' | 'rule.errPath' | 'rule.errCidr'
+/** WireGuard needs an agent at both ends. */
+export const canUseWireGuard = (sources: Endpoint[], targets: Endpoint[]) => [...sources, ...targets].every(machine)
+
+export type RuleErrorKey = 'rule.errName' | 'rule.errSource' | 'rule.errTarget' | 'rule.errPorts' | 'rule.errPath' | 'rule.errCidr' | 'rule.errMany'
+
+// The hub refuses more on either side of one rule.
+const MAX_ENDPOINTS = 32
 
 export function validateRule(rule: Rule): Partial<Record<'name' | 'source' | 'target' | 'ports' | 'path', RuleErrorKey>> {
   const errors: ReturnType<typeof validateRule> = {}
   if (!rule.name.trim()) errors.name = 'rule.errName'
-  if (rule.source.type === 'cidr') {
-    if (!validCIDR(rule.source.value ?? '')) errors.source = 'rule.errCidr'
-  } else if (rule.source.type !== 'any' && !rule.source.value) errors.source = 'rule.errSource'
-  if (!['server', 'group'].includes(rule.target.type) || !rule.target.value) errors.target = 'rule.errTarget'
+  if (rule.sources.some((e) => e.type === 'cidr' && !validCIDR(e.value ?? ''))) errors.source = 'rule.errCidr'
+  else if (!rule.sources.length || rule.sources.some((e) => e.type !== 'any' && !e.value)) errors.source = 'rule.errSource'
+  else if (rule.sources.length > MAX_ENDPOINTS) errors.source = 'rule.errMany'
+  if (!rule.targets.length || !rule.targets.every((e) => machine(e) && e.value)) errors.target = 'rule.errTarget'
+  else if (rule.targets.length > MAX_ENDPOINTS) errors.target = 'rule.errMany'
   if (!validPorts(rule.ports)) errors.ports = 'rule.errPorts'
-  if (rule.path === 'wireguard' && !canUseWireGuard(rule.source, rule.target)) errors.path = 'rule.errPath'
+  if (rule.path === 'wireguard' && !canUseWireGuard(rule.sources, rule.targets)) errors.path = 'rule.errPath'
   return errors
 }

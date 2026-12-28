@@ -140,8 +140,8 @@ export interface Endpoint {
 export interface Rule {
   id: string
   name: string
-  source: Endpoint
-  target: Endpoint
+  sources: Endpoint[]
+  targets: Endpoint[]
   protocol: 'tcp' | 'udp'
   ports: string
   path: 'ip' | 'wireguard'

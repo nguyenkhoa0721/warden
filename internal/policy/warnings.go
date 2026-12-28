@@ -20,7 +20,7 @@ func Warnings(f Fleet, rules []Rule) []Warning {
 	x := newIndex(f)
 	var out []Warning
 	cloudflare := len(f.Cloudflare) > 0 || slices.ContainsFunc(rules, func(r Rule) bool {
-		return r.Source.Type == EndpointList && r.Source.Value == ListCloudflare
+		return slices.Contains(r.Sources, Endpoint{Type: EndpointList, Value: ListCloudflare})
 	})
 	unknown := map[string]bool{}
 	for _, r := range sortedRules(rules) {
@@ -35,9 +35,8 @@ func Warnings(f Fleet, rules []Rule) []Warning {
 		if name == "" {
 			name = r.ID
 		}
-		targets, sources := x.members(r.Target), x.members(r.Source)
-		fromServers := r.Source.Type == EndpointServer || r.Source.Type == EndpointGroup
-		if len(targets) == 0 || (fromServers && len(sources) == 0) {
+		targets, sources := x.union(r.Targets), x.union(r.Sources)
+		if len(targets) == 0 || (r.onlyServers() && len(sources) == 0) {
 			add(levelInfo, "", "Rule %q does not match any server.", name)
 			continue
 		}
@@ -49,14 +48,14 @@ func Warnings(f Fleet, rules []Rule) []Warning {
 				add(levelWarning, s.ID, "The address of %s is not known yet, so the rule cannot open access to this server yet.", x.name(s.ID))
 			}
 		}
-		if r.Protocol == "udp" && r.Path == PathIP && r.Source.Type != EndpointAny {
+		if r.Protocol == "udp" && r.Path == PathIP && !r.hasSource(EndpointAny) {
 			add(levelWarning, "", "Rule %q allows UDP by IP address, but a UDP source IP can be spoofed.", name)
 		}
 		for _, t := range targets {
 			if r.Protocol != "tcp" {
 				break
 			}
-			if r.Source.Type == EndpointAny {
+			if r.hasSource(EndpointAny) {
 				if containsPort(ports, sshPort(t)) {
 					add(levelDanger, t.ID, "SSH (port %d) on %s is open to the whole Internet.", sshPort(t), x.name(t.ID))
 				}
@@ -69,7 +68,7 @@ func Warnings(f Fleet, rules []Rule) []Warning {
 					continue
 				}
 				switch {
-				case r.Source.Type == EndpointAny:
+				case r.hasSource(EndpointAny):
 					add(levelDanger, t.ID, "Port %d (database) on %s is open to the whole Internet.", p, x.name(t.ID))
 				case r.Path == PathIP && x.publicPath(r, t):
 					add(levelWarning, t.ID, "Port %d on %s goes over the Internet unencrypted. Turn on TLS or switch to WireGuard.", p, x.name(t.ID))

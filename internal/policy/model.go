@@ -3,6 +3,9 @@
 package policy
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"net/netip"
 
 	wardenv1 "warden/gen/warden/v1"
@@ -40,15 +43,45 @@ const (
 )
 
 // Rule is one row of the firewall table. Anything no rule allows is dropped.
+// It opens its ports on every server any of the targets stands for, to every
+// one of the sources.
 type Rule struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Source   Endpoint `json:"source"`
-	Target   Endpoint `json:"target"`   // server or group
-	Protocol string   `json:"protocol"` // "tcp" or "udp"
-	Ports    string   `json:"ports"`    // "80,443,8000-8010"
-	Path     Path     `json:"path"`
-	Locked   bool     `json:"locked"` // required access; cannot be edited
+	ID       string     `json:"id"`
+	Name     string     `json:"name"`
+	Sources  []Endpoint `json:"sources"`
+	Targets  []Endpoint `json:"targets"`  // servers and groups
+	Protocol string     `json:"protocol"` // "tcp" or "udp"
+	Ports    string     `json:"ports"`    // "80,443,8000-8010"
+	Path     Path       `json:"path"`
+	Locked   bool       `json:"locked"` // required access; cannot be edited
+}
+
+// UnmarshalJSON also reads the one-source, one-target form that stored policies
+// and earlier clients use. Unknown fields are refused, as this method takes
+// over from the decoder that would have refused them.
+func (r *Rule) UnmarshalJSON(data []byte) error {
+	type plain Rule
+	var in struct {
+		plain
+		Source *Endpoint `json:"source"`
+		Target *Endpoint `json:"target"`
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&in); err != nil {
+		return err
+	}
+	if in.Source != nil && in.Sources != nil || in.Target != nil && in.Targets != nil {
+		return errors.New(`a rule has either "source" or "sources", and either "target" or "targets"`)
+	}
+	if in.Source != nil {
+		in.Sources = []Endpoint{*in.Source}
+	}
+	if in.Target != nil {
+		in.Targets = []Endpoint{*in.Target}
+	}
+	*r = Rule(in.plain)
+	return nil
 }
 
 // Server is what the compiler needs to know about a machine.

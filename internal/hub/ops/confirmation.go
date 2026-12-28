@@ -74,7 +74,7 @@ func (s *Service) ruleGroups(ctx context.Context) (map[string]bool, error) {
 	}
 	used := map[string]bool{}
 	for _, r := range expectedRules(cur.Rules, open) {
-		for _, e := range []policy.Endpoint{r.Source, r.Target} {
+		for _, e := range slices.Concat(r.Sources, r.Targets) {
 			if e.Type == policy.EndpointGroup {
 				used[e.Value] = true
 			}

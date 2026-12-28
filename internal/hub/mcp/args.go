@@ -56,7 +56,8 @@ var endpointTypes = []string{"any", "server", "group", "cidr", "list"}
 func ruleSchema() map[string]any {
 	text := map[string]any{"type": "string", "maxLength": 200}
 	endpoint := object(map[string]any{"type": map[string]any{"type": "string", "enum": endpointTypes}, "value": text})
-	return object(map[string]any{"id": text, "name": text, "source": endpoint, "target": endpoint,
+	side := map[string]any{"type": "array", "minItems": 1, "maxItems": policy.MaxEndpoints, "items": endpoint}
+	return object(map[string]any{"id": text, "name": text, "sources": side, "targets": side,
 		"protocol": map[string]any{"type": "string", "enum": []string{"tcp", "udp"}}, "ports": text,
 		"path": map[string]any{"type": "string", "enum": []string{"ip", "wireguard"}}, "locked": map[string]any{"type": "boolean"}})
 }
@@ -203,11 +204,13 @@ func decodeArgs(params []param, raw json.RawMessage) (args, error) {
 				return nil, badArg("%s must be a list of at most %d rules", p.name, p.max)
 			}
 			for _, r := range rules {
-				for _, s := range []string{r.ID, r.Name, r.Source.Value, r.Target.Value, r.Protocol, r.Ports,
-					string(r.Path), string(r.Source.Type), string(r.Target.Type)} {
-					if !text(s, 200) {
-						return nil, badArg("%s holds a field that is too long or has control characters", p.name)
-					}
+				fields := []string{r.ID, r.Name, r.Protocol, r.Ports, string(r.Path)}
+				for _, e := range slices.Concat(r.Sources, r.Targets) {
+					fields = append(fields, e.Value, string(e.Type))
+				}
+				if len(r.Sources) > policy.MaxEndpoints || len(r.Targets) > policy.MaxEndpoints ||
+					slices.ContainsFunc(fields, func(s string) bool { return !text(s, 200) }) {
+					return nil, badArg("%s holds a rule with a field that is too long or has control characters", p.name)
 				}
 			}
 			out[p.name] = rules

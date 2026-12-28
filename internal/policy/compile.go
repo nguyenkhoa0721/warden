@@ -40,7 +40,7 @@ func Compile(f Fleet, rules []Rule, revision uint64) (map[string]*wardenv1.Firew
 		if err != nil {
 			return nil, fmt.Errorf("rule %.64q: %w", r.ID, err)
 		}
-		for _, dst := range x.members(r.Target) {
+		for _, dst := range x.union(r.Targets) {
 			sources := x.ruleSources(r, dst)
 			if len(sources) == 0 {
 				continue

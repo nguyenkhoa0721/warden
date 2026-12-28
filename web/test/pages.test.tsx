@@ -267,73 +267,37 @@ it('previews what would be applied, says how long servers were watched, and list
     }),
   })
   show('/firewall', '/firewall', <Firewall />)
-  fireEvent.change(await screen.findByLabelText('Mode'), { target: { value: 'enforce' } })
-  await screen.findByRole('checkbox', { name: 'db-tortoise' })
-  fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply again' }))
   expect(await screen.findByText('Only 2 hours')).toBeTruthy()
   expect(screen.getByText('Warning: db-tortoise')).toBeTruthy()
-  expect(calls.find((c) => c.path === '/firewall/preview')?.body).toEqual({ rules: [], server_ids: ['s1'], mode: 'enforce' })
+  expect(calls.find((c) => c.path === '/firewall/preview')?.body).toEqual({ rules: [], server_ids: [] })
   show('/firewall?tab=history', '/firewall', <Firewall />)
   expect(await screen.findByText('Close 80')).toBeTruthy()
   expect(screen.getByText(/rolled back by Linh/)).toBeTruthy()
 })
 
-describe('firewall mode', () => {
-  const fleet = async (modes: string[], warnings: object[] = []) => {
-    const calls = fakeHub({
-      'GET /session': session,
-      'GET /groups?limit=200': () => ({ items: [] }),
-      'GET /servers?limit=200': () => ({ items: modes.map((firewall_mode, i) => server({ id: `s${i}`, name: `web-${i}`, firewall_mode })) }),
-      'GET /firewall': () => ({
-        version: 1,
-        rules: [],
-        protected: [],
-        servers: modes.map((mode, i) => ({
-          server_id: `s${i}`,
-          mode,
-          revision: 1,
-          in_sync: true,
-          conflicts: [],
-          server_list_outdated: false,
-          admin_list_outdated: false,
-        })),
-      }),
+describe('server firewall tab', () => {
+  const open = (mode: string, warnings: object[] = []) =>
+    serverPage('firewall', {
+      'GET /servers/s1': () => server({ firewall_mode: mode }),
+      'GET /servers?limit=200': () => ({ items: [server({ firewall_mode: mode })] }),
+      'GET /firewall': () => ({ version: 1, rules: [], protected: [], servers: [] }),
       'POST /firewall/preview': () => ({ changes: [], would_block: [], warnings }),
     })
-    const approve = show('/firewall', '/firewall', <Firewall />)
-    await screen.findByRole('checkbox', { name: 'web-0' })
-    const run = async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'Apply' }))
-      return { previewed: calls.filter((c) => c.path === '/firewall/preview').at(-1)!.body, applied: approve.mock.calls.at(-1)![0] }
-    }
-    return { run, mode: screen.getByLabelText('Mode') as HTMLSelectElement }
-  }
 
-  it('starts from the mode the chosen servers have', async () => {
-    const { run, mode } = await fleet(['enforce', 'enforce'])
-    expect(mode.value).toBe('enforce')
-    expect(screen.queryByText(/Blocking turns off/)).toBeNull()
-    const { previewed, applied } = await run()
-    expect(previewed).toMatchObject({ mode: 'enforce' })
-    expect(applied.params).toMatchObject({ mode: 'enforce' })
+  it('reviews turning blocking on for this server alone before asking for it', async () => {
+    const { calls, approve } = open('observe')
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on blocking' }))
+    expect(approve).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply' }))
+    const params = { rules: [], server_ids: ['s1'], mode: 'enforce' }
+    expect(calls.find((c) => c.path === '/firewall/preview')?.body).toEqual(params)
+    expect(approve.mock.calls.at(-1)![0]).toMatchObject({ action: 'firewall.apply', params })
   })
-  it('keeps each server as it is when they differ', async () => {
-    const { run, mode } = await fleet(['enforce', 'observe'])
-    expect(mode.selectedOptions[0]!.textContent).toBe('Keep each server’s current mode')
-    const { previewed, applied } = await run()
-    expect(previewed).toEqual({ rules: [], server_ids: ['s0', 's1'] })
-    expect(applied.params).toEqual({ rules: [], server_ids: ['s0', 's1'] })
-  })
-  it('shows the hub’s own warning once when blocking would be switched off', async () => {
-    const text = 'Blocking turns off on web-0: every port opens again, banned addresses included.'
-    const { run, mode } = await fleet(['enforce', 'observe'], [{ level: 'danger', reason: 'blocking_off', server_id: 's0', text }])
-    fireEvent.change(mode, { target: { value: 'observe' } })
-    expect(screen.queryByText(text)).toBeNull()
-    await run()
-    expect(screen.getAllByText(text)).toHaveLength(1)
-    // Another choice of servers starts over from what they do now.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'web-1' }))
-    expect(mode.value).toBe('enforce')
+  it('shows the hub’s warning once when blocking would be switched off', async () => {
+    const text = 'Blocking turns off on db-tortoise: every port opens again, banned addresses included.'
+    open('enforce', [{ level: 'danger', reason: 'blocking_off', server_id: 's1', text }])
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off blocking' }))
+    expect(await screen.findAllByText(text)).toHaveLength(1)
   })
 })

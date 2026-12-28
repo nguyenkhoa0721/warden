@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -262,9 +263,13 @@ func (s *Service) PolicyVersion(ctx context.Context, a Actor, version int) (Poli
 	return PolicyVersion{Version: v.Version, CreatedAt: v.CreatedAt, Actor: v.Author, Summary: v.Comment, Rules: v.Rules}, nil
 }
 
+// fingerprintOf names a suggestion across runs. It has one source and target.
 func fingerprintOf(x policy.Suggestion) string {
-	return x.Kind + "|" + string(x.Rule.Source.Type) + ":" + x.Rule.Source.Value + "|" + string(x.Rule.Target.Type) + ":" +
-		x.Rule.Target.Value + "|" + x.Rule.Protocol + "|" + x.Rule.Ports + "|" + string(x.Rule.Path)
+	var parts []string
+	for _, e := range slices.Concat(x.Rule.Sources, x.Rule.Targets) {
+		parts = append(parts, string(e.Type)+":"+e.Value)
+	}
+	return x.Kind + "|" + strings.Join(parts, "|") + "|" + x.Rule.Protocol + "|" + x.Rule.Ports + "|" + string(x.Rule.Path)
 }
 
 // Suggestions lists the pending rule suggestions.
@@ -375,11 +380,13 @@ func (s *Service) Connections(ctx context.Context, a Actor) (Connections, error)
 	if err != nil {
 		return out, err
 	}
-	members := func(e policy.Endpoint) []string {
+	members := func(list []policy.Endpoint) []string {
 		var ids []string
 		for _, v := range fleet.Servers {
-			if e.Type == policy.EndpointServer && v.ID == e.Value ||
-				e.Type == policy.EndpointGroup && slices.Contains(v.GroupIDs, e.Value) {
+			if slices.ContainsFunc(list, func(e policy.Endpoint) bool {
+				return e.Type == policy.EndpointServer && v.ID == e.Value ||
+					e.Type == policy.EndpointGroup && slices.Contains(v.GroupIDs, e.Value)
+			}) {
 				ids = append(ids, v.ID)
 			}
 		}
@@ -390,8 +397,8 @@ func (s *Service) Connections(ctx context.Context, a Actor) (Connections, error)
 		if r.Path != policy.PathIP {
 			continue
 		}
-		for _, from := range members(r.Source) {
-			for _, to := range members(r.Target) {
+		for _, from := range members(r.Sources) {
+			for _, to := range members(r.Targets) {
 				if key := [2]string{from, to}; from != to && !seen[key] && len(out.Edges) < 5000 {
 					seen[key] = true
 					out.Edges = append(out.Edges, Edge{From: from, To: to, Path: "ip", Route: "direct", Status: "allowed"})

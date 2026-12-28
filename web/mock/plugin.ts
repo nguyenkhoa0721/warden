@@ -576,8 +576,8 @@ const routes: [string, RegExp, Handler][] = [
           rule: {
             id: '',
             name: 'app to redis',
-            source: { type: 'server', value: 'srv_4' },
-            target: { type: 'server', value: 'srv_5' },
+            sources: [{ type: 'server', value: 'srv_4' }],
+            targets: [{ type: 'server', value: 'srv_5' }],
             protocol: 'tcp',
             ports: '6379',
             path: 'ip',
@@ -593,8 +593,8 @@ const routes: [string, RegExp, Handler][] = [
           rule: {
             id: '',
             name: 'unknown ssh',
-            source: { type: 'cidr', value: '192.0.2.66/32' },
-            target: { type: 'server', value: 'srv_3' },
+            sources: [{ type: 'cidr', value: '192.0.2.66/32' }],
+            targets: [{ type: 'server', value: 'srv_3' }],
             protocol: 'tcp',
             ports: '22',
             path: 'ip',

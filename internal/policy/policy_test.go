@@ -1,7 +1,9 @@
 package policy
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -29,7 +31,7 @@ func grp(id string) Endpoint    { return Endpoint{Type: EndpointGroup, Value: id
 func cidr(v string) Endpoint    { return Endpoint{Type: EndpointCIDR, Value: v} }
 func anySource() Endpoint       { return Endpoint{Type: EndpointAny} }
 func rule(id string, from, to Endpoint, ports string) Rule {
-	return Rule{ID: id, Name: id, Source: from, Target: to, Protocol: "tcp", Ports: ports, Path: PathIP}
+	return Rule{ID: id, Name: id, Sources: []Endpoint{from}, Targets: []Endpoint{to}, Protocol: "tcp", Ports: ports, Path: PathIP}
 }
 
 func testFleet() Fleet {
@@ -81,20 +83,23 @@ func FuzzParsePorts(f *testing.F) {
 func TestValidateRefuses(t *testing.T) {
 	ok := rule("r", srv("app1"), srv("db1"), "5432")
 	tests := map[string]func(*Rule){
-		"protocol":         func(r *Rule) { r.Protocol = "icmp" },
-		"ports":            func(r *Rule) { r.Ports = "0" },
-		"path":             func(r *Rule) { r.Path = "" },
-		"target cidr":      func(r *Rule) { r.Target = cidr("10.0.0.0/8") },
-		"target any":       func(r *Rule) { r.Target = anySource() },
-		"zero v4":          func(r *Rule) { r.Source = cidr("0.0.0.0/0") },
-		"zero v4 hidden":   func(r *Rule) { r.Source = cidr("1.2.3.4/0") },
-		"half internet":    func(r *Rule) { r.Source = cidr("128.0.0.0/1") },
-		"zero v6":          func(r *Rule) { r.Source = cidr("::/0") },
-		"mapped":           func(r *Rule) { r.Source = cidr("::ffff:0.0.0.0/96") },
-		"list":             func(r *Rule) { r.Source = Endpoint{Type: EndpointList, Value: "x"} },
-		"wireguard cidr":   func(r *Rule) { r.Path = PathWireGuard; r.Source = cidr("10.1.0.0/16") },
-		"wireguard any":    func(r *Rule) { r.Path = PathWireGuard; r.Source = anySource() },
-		"wireguard admins": func(r *Rule) { r.Path = PathWireGuard; r.Source = Endpoint{Type: EndpointList, Value: ListAdmins} },
+		"protocol":       func(r *Rule) { r.Protocol = "icmp" },
+		"ports":          func(r *Rule) { r.Ports = "0" },
+		"path":           func(r *Rule) { r.Path = "" },
+		"target cidr":    func(r *Rule) { r.Targets = []Endpoint{cidr("10.0.0.0/8")} },
+		"target any":     func(r *Rule) { r.Targets = []Endpoint{anySource()} },
+		"zero v4":        func(r *Rule) { r.Sources = []Endpoint{cidr("0.0.0.0/0")} },
+		"zero v4 hidden": func(r *Rule) { r.Sources = []Endpoint{cidr("1.2.3.4/0")} },
+		"half internet":  func(r *Rule) { r.Sources = []Endpoint{cidr("128.0.0.0/1")} },
+		"zero v6":        func(r *Rule) { r.Sources = []Endpoint{cidr("::/0")} },
+		"mapped":         func(r *Rule) { r.Sources = []Endpoint{cidr("::ffff:0.0.0.0/96")} },
+		"list":           func(r *Rule) { r.Sources = []Endpoint{Endpoint{Type: EndpointList, Value: "x"}} },
+		"wireguard cidr": func(r *Rule) { r.Path = PathWireGuard; r.Sources = []Endpoint{cidr("10.1.0.0/16")} },
+		"wireguard any":  func(r *Rule) { r.Path = PathWireGuard; r.Sources = []Endpoint{anySource()} },
+		"wireguard admins": func(r *Rule) {
+			r.Path = PathWireGuard
+			r.Sources = []Endpoint{Endpoint{Type: EndpointList, Value: ListAdmins}}
+		},
 	}
 	for name, change := range tests {
 		r := ok
@@ -358,7 +363,7 @@ func TestSuggestAndSimulate(t *testing.T) {
 	var lines []string
 	for _, s := range got {
 		lines = append(lines, s.Kind+" "+s.Rule.Name)
-		if s.Kind == SuggestAllow && s.Rule.Source.Type == EndpointAny && s.Rule.Ports != "443" {
+		if s.Kind == SuggestAllow && s.Rule.Sources[0].Type == EndpointAny && s.Rule.Ports != "443" {
 			t.Errorf("strangers allowed: %+v", s)
 		}
 		if s.Evidence == "" {
@@ -426,6 +431,69 @@ func TestOtherServersAreUnbannableAndNothingElse(t *testing.T) {
 	for _, d := range Diff(grown, specs, next) {
 		if d.ServerID != "new" {
 			t.Errorf("a new server shows as a change on %s: %+v", d.ServerID, d)
+		}
+	}
+}
+
+func TestManySourcesAndTargets(t *testing.T) {
+	r := rule("r", srv("app1"), srv("db1"), "5432")
+	r.Sources = []Endpoint{srv("app1"), cidr("192.0.2.50")}
+	// db1 is named both directly and through its group.
+	r.Targets = []Endpoint{srv("db1"), grp("db"), grp("app")}
+	specs, err := Compile(testFleet(), []Rule{r}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"app1", "app2", "db1"} {
+		if n := len(specs[id].GetRules()); n != 1 {
+			t.Fatalf("%s: %d rules", id, n)
+		}
+	}
+	got := strings.Join(specs["db1"].GetRules()[0].GetSourceCidrs(), " ")
+	if !strings.Contains(got, "10.0.0.10/32") || !strings.Contains(got, "192.0.2.50/32") {
+		t.Errorf("sources of db1: %s", got)
+	}
+	// app1 is the only server source of its own rule, so only the address stays.
+	if got := specs["app1"].GetRules()[0].GetSourceCidrs(); !slices.Equal(got, []string{"192.0.2.50/32"}) {
+		t.Errorf("sources of app1: %v", got)
+	}
+	for name, change := range map[string]func(*Rule){
+		"no source":    func(r *Rule) { r.Sources = nil },
+		"no target":    func(r *Rule) { r.Targets = []Endpoint{} },
+		"twice":        func(r *Rule) { r.Sources = []Endpoint{srv("app1"), srv("app1")} },
+		"any and more": func(r *Rule) { r.Sources = []Endpoint{anySource(), srv("app1")} },
+		"too many": func(r *Rule) {
+			r.Sources = nil
+			for i := range MaxEndpoints + 1 {
+				r.Sources = append(r.Sources, srv(fmt.Sprint(i)))
+			}
+		},
+		"one bad target":        func(r *Rule) { r.Targets = []Endpoint{srv("db1"), cidr("10.0.0.1")} },
+		"wireguard with a cidr": func(r *Rule) { r.Path = PathWireGuard },
+	} {
+		bad := r
+		change(&bad)
+		if ValidateRule(bad) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestRuleReadsTheOlderForm(t *testing.T) {
+	var r Rule
+	old := `{"id":"r","source":{"type":"any"},"target":{"type":"server","value":"db1"},"protocol":"tcp","ports":"80","path":"ip"}`
+	if err := json.Unmarshal([]byte(old), &r); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.Sources, []Endpoint{anySource()}) || !slices.Equal(r.Targets, []Endpoint{srv("db1")}) {
+		t.Errorf("%+v", r)
+	}
+	for name, in := range map[string]string{
+		"both forms":    `{"source":{"type":"any"},"sources":[{"type":"any"}]}`,
+		"unknown field": `{"id":"r","priority":1}`,
+	} {
+		if json.Unmarshal([]byte(in), &Rule{}) == nil {
+			t.Errorf("%s: accepted", name)
 		}
 	}
 }

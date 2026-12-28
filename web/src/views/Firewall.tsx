@@ -1,30 +1,28 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { Ellipsis, Lock, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { useApproval } from '../components/approval-context'
-import { Changes, Warnings } from '../components/ApprovalDialog'
-import { Cut, CutRaw, Empty, ErrorBanner, Loaded, PageTitle, Raw, Time, useRawHeader } from '../components/common'
+import { FirewallReview } from '../components/FirewallReview'
+import { Cut, CutRaw, Empty, ErrorBanner, Loaded, PageTitle, Time, useRawHeader } from '../components/common'
 import { NoServers } from '../components/NoServers'
 import { List, long, type Col } from '../components/table'
-import { Checks, Choice } from '../components/form'
-import { OperationState, useServerName } from '../components/Operation'
+import { Choice } from '../components/form'
+import { OperationState } from '../components/Operation'
 import { RuleForm } from '../components/RuleForm'
-import { enc, get, post } from '../lib/api'
-import { lookup, useT, type Key, type T } from '../lib/i18n'
+import { enc, get } from '../lib/api'
+import { appliesTo, endpointsText, newRule, useDraft } from '../lib/firewall'
+import { useT, type Key } from '../lib/i18n'
 import { useCan, useChange, useGet, useGroups, useList, useServers } from '../lib/queries'
 import { canUseWireGuard, validateRule } from '../lib/rules'
-import type { Blocked, Endpoint, Firewall as Data, FirewallAttempt, FirewallVersion, Group, Preview, Rule, Server, Suggestion } from '../lib/types'
+import type { Blocked, Firewall as Data, FirewallAttempt, FirewallVersion, Rule, Suggestion } from '../lib/types'
 import { visible } from '../lib/untrusted'
 import { Button, IconButton, LinkButton } from '../ui/button'
 import { Card } from '../ui/card'
 import { Segmented, Tabs } from '../ui/controls'
 import { Badge, Callout } from '../ui/feedback'
-import { Fact, Facts, Rows } from '../ui/list'
+import { Rows } from '../ui/list'
 import { Menu, type MenuEntry } from '../ui/overlay'
-
-/** 'keep' is sent as no mode at all. */
-type Mode = 'keep' | 'observe' | 'enforce'
 
 const TABS: [string, Key][] = [
   ['rules', 'fw.rules'],
@@ -33,70 +31,6 @@ const TABS: [string, Key][] = [
   ['blocked', 'fw.blocked'],
   ['sync', 'fw.sync'],
 ]
-
-export function endpointText(t: T, e: Endpoint, servers: Server[], groups: Group[]): string {
-  switch (e.type) {
-    case 'any':
-      return t('rule.type.any')
-    case 'server':
-      return visible(servers.find((s) => s.id === e.value)?.name ?? e.value)
-    case 'group':
-      return `${t('rule.type.group')} ${visible(groups.find((g) => g.id === e.value)?.name ?? e.value)}`
-    case 'list':
-      return lookup(t, 'rule.list', e.value ?? '')
-    default:
-      return visible(e.value)
-  }
-}
-
-const newRule = (patch: Partial<Rule> = {}): Rule => ({
-  id: `new-${crypto.randomUUID()}`,
-  name: '',
-  source: { type: 'server', value: '' },
-  target: { type: 'server', value: '' },
-  protocol: 'tcp',
-  ports: '',
-  path: (localStorage.getItem('warden.path') as Rule['path'] | null) ?? 'ip',
-  locked: false,
-  ...patch,
-})
-
-/** The unapplied table lives in the query cache, so navigating away keeps it. */
-function useDraft() {
-  const client = useQueryClient()
-  const draft = useQuery<Rule[] | null>({
-    queryKey: ['draft'],
-    queryFn: () => null,
-    staleTime: Infinity,
-    gcTime: Infinity,
-    refetchInterval: false,
-    initialData: null,
-  }).data
-  return [draft, (rules: Rule[] | null) => client.setQueryData(['draft'], rules)] as const
-}
-
-/** How long each server's traffic has been seen; a short watch misses things. */
-function Observed({ observed }: { observed: NonNullable<Preview['observed']> }) {
-  const t = useT()
-  const name = useServerName()
-  return (
-    <Card title={t('fw.observed')} flush>
-      <Facts>
-        {observed.map((o) => (
-          <Fact key={o.server_id} name={name(o.server_id)}>
-            {o.seconds < 86_400 ? <Badge tone="warn">{t('fw.watchedShort', { t: duration(t, o.seconds) })}</Badge> : <span>{duration(t, o.seconds)}</span>}
-          </Fact>
-        ))}
-      </Facts>
-    </Card>
-  )
-}
-
-function duration(t: T, seconds: number): string {
-  if (seconds >= 86_400) return t('fw.days', { n: Math.floor(seconds / 86_400) })
-  if (seconds >= 3600) return t('fw.hours', { n: Math.floor(seconds / 3600) })
-  return t('fw.minutes', { n: Math.floor(seconds / 60) })
-}
 
 function Rules({ firewall }: { firewall: Data }) {
   const t = useT()
@@ -107,31 +41,11 @@ function Rules({ firewall }: { firewall: Data }) {
   const groups = useGroups().data ?? []
   const [draft, setDraft] = useDraft()
   const [editing, setEditing] = useState<Rule>()
-  const [picked, setPicked] = useState<Mode>()
-  const [targets, setTargets] = useState<string[]>()
+  const [reviewing, setReviewing] = useState(false)
   const rules = draft ?? firewall.rules
-  const selected = targets ?? servers.map((s) => s.id)
-  // Editing a rule must not switch blocking off: the choice starts at what the
-  // chosen servers do now, and an apply without a mode leaves each as it is.
-  const chosen = servers.filter((s) => selected.includes(s.id))
-  const current = new Map(
-    chosen.map((s) => [
-      s.id,
-      (firewall.servers.find((x) => x.server_id === s.id)?.mode ?? s.firewall_mode) === 'enforce' ? ('enforce' as const) : ('observe' as const),
-    ]),
-  )
-  const modes = new Set(current.values())
-  const mode: Mode = picked ?? (modes.size === 1 ? [...modes][0]! : 'keep')
-  const sent = mode === 'keep' ? {} : { mode }
   const invalid = rules.some((r) => !r.locked && Object.keys(validateRule(r)).length > 0)
-  // What is applied, so that turning blocking on or off shows as the change it is.
-  const preview = useMutation({ mutationFn: (r: Rule[]) => post<Preview>('/firewall/preview', { rules: r, server_ids: selected, ...sent }) })
-  const change = (next: Rule[]) => {
-    setDraft(next)
-    preview.reset()
-  }
   const update = (rule: Rule) => {
-    change(rules.some((r) => r.id === rule.id) ? rules.map((r) => (r.id === rule.id ? rule : r)) : [...rules, rule])
+    setDraft(rules.some((r) => r.id === rule.id) ? rules.map((r) => (r.id === rule.id ? rule : r)) : [...rules, rule])
     try {
       localStorage.setItem('warden.path', rule.path)
     } catch {
@@ -140,7 +54,6 @@ function Rules({ firewall }: { firewall: Data }) {
   }
   const protectedIds = new Set(firewall.protected.map((r) => r.id))
   const all = [...firewall.protected, ...rules.filter((r) => !protectedIds.has(r.id))]
-  const name = (e: Endpoint) => endpointText(t, e, servers, groups)
 
   const columns: Col<Rule>[] = [
     {
@@ -161,9 +74,10 @@ function Rules({ firewall }: { firewall: Data }) {
         </span>
       ),
     },
-    { header: t('fw.from'), id: 'from', ...long, renderCell: (r) => <Cut title={name(r.source)} /> },
-    { header: t('fw.to'), id: 'to', ...long, renderCell: (r) => <Cut title={name(r.target)} /> },
+    { header: t('fw.to'), id: 'to', ...long, renderCell: (r) => <Cut title={endpointsText(t, r.targets, servers, groups)} /> },
+    { header: t('fw.from'), id: 'from', ...long, renderCell: (r) => <Cut title={endpointsText(t, r.sources, servers, groups)} /> },
     { header: t('fw.ports'), field: 'ports', renderCell: (r) => <Cut title={`${visible(r.ports)}/${r.protocol}`} short /> },
+    { header: t('fw.serverCount'), id: 'count', align: 'end', renderCell: (r) => servers.filter((s) => appliesTo(r, s)).length },
     {
       header: t('fw.path'),
       field: 'path',
@@ -181,7 +95,7 @@ function Rules({ firewall }: { firewall: Data }) {
             onChange={(path) => update({ ...r, path })}
             options={[
               { value: 'ip', text: 'IP' },
-              { value: 'wireguard', text: 'WireGuard', disabled: !canUseWireGuard(r.source, r.target) },
+              { value: 'wireguard', text: 'WireGuard', disabled: !canUseWireGuard(r.sources, r.targets) },
             ]}
           />
         ),
@@ -196,7 +110,7 @@ function Rules({ firewall }: { firewall: Data }) {
           ? [
               {
                 label: r.path === 'ip' ? t('fw.switchWg') : t('fw.switchIp'),
-                disabled: !canUseWireGuard(r.source, r.target),
+                disabled: !canUseWireGuard(r.sources, r.targets),
                 onSelect: () => approve({ action: 'path.switch', params: { rule_id: r.id, path: r.path === 'ip' ? 'wireguard' : 'ip' } }),
               },
               { label: t('fw.closeOld'), onSelect: () => approve({ action: 'path.close_old', params: { rule_id: r.id } }) },
@@ -209,7 +123,7 @@ function Rules({ firewall }: { firewall: Data }) {
               { label: t('common.edit'), onSelect: () => setEditing(r) },
               ...paths,
               'separator',
-              { label: t('common.delete'), danger: true, onSelect: () => change(rules.filter((x) => x.id !== r.id)) },
+              { label: t('common.delete'), danger: true, onSelect: () => setDraft(rules.filter((x) => x.id !== r.id)) },
             ]}
           />
         )
@@ -218,15 +132,11 @@ function Rules({ firewall }: { firewall: Data }) {
   ]
 
   const templates: [Key, Partial<Rule>][] = [
-    ['fw.tplWeb', { name: t('fw.tplWeb'), source: { type: 'any' }, ports: '80,443', path: 'ip' }],
-    ['fw.tplDb', { name: t('fw.tplDb'), source: { type: 'group', value: '' }, ports: '5432' }],
-    ['fw.tplPanel', { name: t('fw.tplPanel'), source: { type: 'list', value: 'admins' }, ports: '8000', path: 'ip' }],
+    ['fw.tplWeb', { name: t('fw.tplWeb'), sources: [{ type: 'any' }], ports: '80,443', path: 'ip' }],
+    ['fw.tplDb', { name: t('fw.tplDb'), ports: '5432' }],
+    ['fw.tplPanel', { name: t('fw.tplPanel'), sources: [{ type: 'list', value: 'admins' }], ports: '8000', path: 'ip' }],
   ]
 
-  const discard = () => {
-    setDraft(null)
-    preview.reset()
-  }
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -234,6 +144,8 @@ function Rules({ firewall }: { firewall: Data }) {
           <span className="text-xs text-muted-foreground">{t('fw.restBlocked')}</span>
           {can ? (
             <span className="ml-auto flex flex-wrap items-center gap-2">
+              {/* For servers that missed a change, such as one of group members. */}
+              {!draft && servers.length ? <Button onClick={() => setReviewing(true)}>{t('fw.applyAgain')}</Button> : null}
               <Menu
                 trigger={<Button>{t('fw.template')}</Button>}
                 entries={templates.map(([key, patch]) => ({ label: t(key), onSelect: () => setEditing(newRule(patch)) }))}
@@ -252,93 +164,23 @@ function Rules({ firewall }: { firewall: Data }) {
         </Empty>
       ) : null}
 
-      {/* With no server there is nothing to preview against. */}
-      {can && fleet?.length !== 0 ? (
-        <Card title={t('fw.applyTitle')}>
-          <div className="flex min-w-0 flex-col gap-3.5">
-            <Checks
-              label={t('fw.targets')}
-              options={servers.map((s) => [s.id, visible(s.name)])}
-              selected={selected}
-              onChange={(ids) => {
-                setTargets(ids)
-                setPicked(undefined)
-                preview.reset()
-              }}
-            />
-            <div className="flex flex-wrap items-start gap-2">
-              <Choice
-                label={t('fw.mode')}
-                value={mode}
-                onChange={(v) => {
-                  setPicked(v as Mode)
-                  preview.reset()
-                }}
-                options={[
-                  ...(modes.size > 1 ? [['keep', t('fw.keepModes')] as [string, string]] : []),
-                  ['observe', t('fw.observe')],
-                  ['enforce', t('fw.enforce')],
-                ]}
-              />
-              <Button
-                className="mt-6"
-                variant={preview.data ? 'secondary' : 'primary'}
-                disabled={invalid || selected.length === 0}
-                loading={preview.isPending}
-                onClick={() => preview.mutate(rules)}
-              >
-                {t('fw.preview')}
-              </Button>
-            </div>
-            <ErrorBanner error={preview.error} />
-            {preview.data ? (
-              <>
-                <Warnings warnings={preview.data.warnings ?? []} />
-                {preview.data.observed?.length ? <Observed observed={preview.data.observed} /> : null}
-                {preview.data.changes?.length ? (
-                  <Changes changes={preview.data.changes} />
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('approval.noChanges')}</p>
-                )}
-                <Card title={t('fw.wouldBlock')} flush>
-                  {preview.data.would_block?.length ? (
-                    <Rows>
-                      {preview.data.would_block.map((w, i) => (
-                        <li key={i}>
-                          <strong>{endpointText(t, { type: 'server', value: w.server_id }, servers, groups)}</strong>: <Raw value={w.source} /> → {w.port} ·{' '}
-                          {t('fw.connections')}: {w.connections} · <Time at={w.last_seen_at} />
-                        </li>
-                      ))}
-                    </Rows>
-                  ) : (
-                    <p className="p-4 text-xs text-muted-foreground">{t('fw.noneBlocked')}</p>
-                  )}
-                </Card>
-                <div>
-                  <Button
-                    variant="primary"
-                    disabled={selected.length === 0}
-                    onClick={() => approve({ action: 'firewall.apply', params: { rules, server_ids: selected, ...sent }, onDone: discard })}
-                  >
-                    {t('fw.apply')}
-                  </Button>
-                </div>
-              </>
-            ) : null}
-          </div>
-        </Card>
-      ) : null}
       {draft ? (
         <div
           className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-primary bg-popover py-2.5 pr-3 pl-4 shadow-pop"
           role="status"
         >
           <strong className="flex-1 font-medium">{t('fw.draft')}</strong>
-          <Button variant="ghost" onClick={discard}>
+          <Button variant="ghost" onClick={() => setDraft(null)}>
             {t('fw.discard')}
           </Button>
+          {can ? (
+            <Button variant="primary" disabled={invalid} onClick={() => setReviewing(true)}>
+              {t('fw.review')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
+      {reviewing ? <FirewallReview firewall={firewall} rules={rules} onClose={() => setReviewing(false)} onDone={() => setDraft(null)} /> : null}
       {editing ? (
         <RuleForm
           rule={editing}
@@ -377,7 +219,7 @@ function Suggestions({ firewall }: { firewall: Data }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={s.kind === 'review' ? 'warn' : 'idle'}>{t(`fw.kind.${s.kind}`)}</Badge>
                     <strong>
-                      {endpointText(t, s.rule.source, servers, groups)} → {endpointText(t, s.rule.target, servers, groups)}:{' '}
+                      {endpointsText(t, s.rule.sources, servers, groups)} → {endpointsText(t, s.rule.targets, servers, groups)}:{' '}
                       <span className="font-mono text-xs">
                         {visible(s.rule.ports)}/{s.rule.protocol}
                       </span>

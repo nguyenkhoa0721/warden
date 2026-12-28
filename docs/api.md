@@ -164,9 +164,11 @@ Addresses a server reports about itself are not trusted as a firewall source unt
 | `GET /bans`, `POST /bans`, `DELETE /bans/{id}` | `{"id", "cidr", "reason", "origin", "server_id", "created_at", "expires_at"}` |
 | `GET /allowlist` | |
 
-`Rule`: `{"id", "name", "source": Endpoint, "target": Endpoint, "protocol": "tcp|udp", "ports": "80,443,8000-8010", "path": "ip|wireguard", "locked": bool}`
+`Rule`: `{"id", "name", "sources": [Endpoint], "targets": [Endpoint], "protocol": "tcp|udp", "ports": "80,443,8000-8010", "path": "ip|wireguard", "locked": bool}`
 
 `Endpoint`: `{"type": "any|server|group|cidr|list", "value": "..."}`. The only lists are `cloudflare` and `admins`.
+
+A rule opens its ports on every server its `targets` (servers and groups) stand for, to every one of its `sources`; each side holds 1 to 32 entries, and `any` stands alone. The hub still reads the earlier `"source"` and `"target"` with a single endpoint. A group a rule uses cannot be deleted.
 
 `POST /bans` refuses a range wider than /24 (IPv4) or /48 (IPv6), private addresses, and bans that would make those in force cover more than 1048576 IPv4 addresses or 4096 IPv6 /48 blocks: agents refuse the same without an approval. A wide or private range goes through the `ban.add_range` approval, and `DELETE /bans/{id}` on one refuses with `ban_needs_approval`: use `ban.remove_range`. In `GET /bans` such a ban also has `approved`, `removing`, `held_by_server_ids` (confirmed it; while removing, not yet confirmed the removal) and `missing_server_ids` (none while removing); it stays listed until every server confirmed the removal or it expired.
 

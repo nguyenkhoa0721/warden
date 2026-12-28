@@ -14,6 +14,8 @@ const (
 	maxRules      = 2000
 	maxServers    = 1000
 	maxNameLength = 200
+	// MaxEndpoints bounds each side of one rule.
+	MaxEndpoints = 32
 )
 
 // RuleError says which rule is wrong and why.
@@ -82,32 +84,54 @@ func ValidateRule(r Rule) error {
 	if r.Path != PathIP && r.Path != PathWireGuard {
 		bad("path", `must be "ip" or "wireguard"`)
 	}
-	if r.Target.Type != EndpointServer && r.Target.Type != EndpointGroup {
-		bad("target", "must be a server or a group")
-	} else if r.Target.Value == "" {
-		bad("target", "is empty, choose a target")
+	side := func(field string, list []Endpoint, check func(Endpoint)) {
+		switch {
+		case len(list) == 0:
+			bad(field, "is empty, choose at least one")
+		case len(list) > MaxEndpoints:
+			bad(field, fmt.Sprintf("holds more than %d entries", MaxEndpoints))
+		default:
+			for i, e := range list {
+				if slices.Contains(list[:i], e) {
+					bad(field, "names the same thing twice")
+				}
+				check(e)
+			}
+		}
 	}
-	switch r.Source.Type {
-	case EndpointAny:
-		if r.Source.Value != "" {
-			bad("source", `"any" takes no value`)
+	side("target", r.Targets, func(e Endpoint) {
+		if e.Type != EndpointServer && e.Type != EndpointGroup {
+			bad("target", "must be a server or a group")
+		} else if e.Value == "" {
+			bad("target", "is empty, choose a target")
 		}
-	case EndpointServer, EndpointGroup:
-		if r.Source.Value == "" {
-			bad("source", "is empty, choose a source")
+	})
+	side("source", r.Sources, func(e Endpoint) {
+		switch e.Type {
+		case EndpointAny:
+			if e.Value != "" {
+				bad("source", `"any" takes no value`)
+			}
+			if len(r.Sources) > 1 {
+				bad("source", `"any" already includes every other source`)
+			}
+		case EndpointServer, EndpointGroup:
+			if e.Value == "" {
+				bad("source", "is empty, choose a source")
+			}
+		case EndpointCIDR:
+			if _, err := parseCIDR(e.Value); err != nil {
+				bad("source", err.Error())
+			}
+		case EndpointList:
+			if e.Value != ListCloudflare && e.Value != ListAdmins {
+				bad("source", "this list does not exist")
+			}
+		default:
+			bad("source", "source type is not valid")
 		}
-	case EndpointCIDR:
-		if _, err := parseCIDR(r.Source.Value); err != nil {
-			bad("source", err.Error())
-		}
-	case EndpointList:
-		if r.Source.Value != ListCloudflare && r.Source.Value != ListAdmins {
-			bad("source", "this list does not exist")
-		}
-	default:
-		bad("source", "source type is not valid")
-	}
-	if r.Path == PathWireGuard && r.Source.Type != EndpointServer && r.Source.Type != EndpointGroup {
+	})
+	if r.Path == PathWireGuard && !r.onlyServers() {
 		bad("path", "WireGuard needs servers or groups managed on both sides")
 	}
 	return errors.Join(errs...)

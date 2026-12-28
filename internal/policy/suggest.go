@@ -257,7 +257,7 @@ func (x *index) suggestion(k suggestKey, e *evidence) Suggestion {
 		ID:   "sug_" + hex.EncodeToString(sum[:8]),
 		Kind: k.kind,
 		Rule: Rule{
-			Source: k.source, Target: k.target, Protocol: k.protocol,
+			Sources: []Endpoint{k.source}, Targets: []Endpoint{k.target}, Protocol: k.protocol,
 			Ports: PortRange{k.port, k.port}.String(), Path: k.path,
 		},
 		Connections: e.connections,

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/netip"
+	"slices"
 	"testing"
 
 	wardenv1 "warden/gen/warden/v1"
@@ -65,10 +66,17 @@ func generate(next func(int) int, servers, rules int) (Fleet, []Rule) {
 		}
 		return cidr(addr().String())
 	}
+	side := func() []Endpoint {
+		list := []Endpoint{endpoint()}
+		for next(3) == 0 && len(list) < 4 {
+			list = append(list, endpoint())
+		}
+		return list
+	}
 	var out []Rule
 	for i := range rules {
 		out = append(out, Rule{
-			ID: fmt.Sprint("r", i), Source: endpoint(), Target: endpoint(),
+			ID: fmt.Sprint("r", i), Sources: side(), Targets: side(),
 			Protocol: []string{"tcp", "udp"}[next(2)],
 			Ports:    fmt.Sprintf("%d,%d-%d", 1+next(100), 1000+next(10), 1010+next(10)),
 			Path:     []Path{PathIP, PathIP, PathWireGuard}[next(3)],
@@ -105,40 +113,42 @@ func permitted(f Fleet, r Rule, dst Server) (out []netip.Prefix) {
 			}
 		}
 	}
-	switch r.Source.Type {
-	case EndpointAny:
-		return []netip.Prefix{pfx("0.0.0.0/0"), pfx("::/0")}
-	case EndpointCIDR:
-		if p, err := netip.ParsePrefix(r.Source.Value); err == nil {
-			return []netip.Prefix{p.Masked()}
-		}
-		a := ip(r.Source.Value)
-		return []netip.Prefix{netip.PrefixFrom(a, a.BitLen())}
-	case EndpointList:
-		list := f.Admins
-		if r.Source.Value == ListCloudflare {
-			list = f.Cloudflare
-		}
-		for _, p := range list {
-			if p.IsValid() && p.Bits() > 0 {
+	for _, e := range r.Sources {
+		switch e.Type {
+		case EndpointAny:
+			return []netip.Prefix{pfx("0.0.0.0/0"), pfx("::/0")}
+		case EndpointCIDR:
+			if p, err := netip.ParsePrefix(e.Value); err == nil {
 				out = append(out, p.Masked())
+				continue
 			}
-		}
-		return out
-	}
-	for _, s := range f.Servers {
-		if s.ID == dst.ID || !matches(r.Source, s) {
-			continue
-		}
-		switch {
-		case r.Path == PathWireGuard:
-			host([]netip.Addr{s.MeshIP})
+			a := ip(e.Value)
+			out = append(out, netip.PrefixFrom(a, a.BitLen()))
+		case EndpointList:
+			list := f.Admins
+			if e.Value == ListCloudflare {
+				list = f.Cloudflare
+			}
+			for _, p := range list {
+				if p.IsValid() && p.Bits() > 0 {
+					out = append(out, p.Masked())
+				}
+			}
 		default:
-			if s.PrivateNetwork != "" && s.PrivateNetwork == dst.PrivateNetwork {
-				host(s.PrivateIPs)
+			for _, s := range f.Servers {
+				if s.ID == dst.ID || !matches(e, s) {
+					continue
+				}
+				if r.Path == PathWireGuard {
+					host([]netip.Addr{s.MeshIP})
+					continue
+				}
+				if s.PrivateNetwork != "" && s.PrivateNetwork == dst.PrivateNetwork {
+					host(s.PrivateIPs)
+				}
+				host(s.EgressIPs)
+				host(s.PublicIPs)
 			}
-			host(s.EgressIPs)
-			host(s.PublicIPs)
 		}
 	}
 	return out
@@ -164,14 +174,21 @@ func checkSound(t *testing.T, f Fleet, rules []Rule) {
 	if _, err := Compile(f, rules, 1); err != nil && len(valid) == len(rules) {
 		t.Fatal(err)
 	}
+	seen := map[string]bool{}
 	byID := map[string]Rule{}
 	for _, r := range valid {
 		byID[r.ID] = r
 	}
 	for _, s := range f.Servers {
+		clear(seen)
 		for _, c := range specs[s.ID].GetRules() {
+			// A server named twice by a rule's targets gets it once.
+			if seen[c.GetId()] {
+				t.Fatalf("spec of %s repeats rule %s", s.ID, c.GetId())
+			}
+			seen[c.GetId()] = true
 			r, ok := byID[c.GetId()]
-			if !ok || !matches(r.Target, s) || c.GetPath() != pathKind(r.Path) || c.GetProtocol() != protocol(r.Protocol) {
+			if !ok || !slices.ContainsFunc(r.Targets, func(e Endpoint) bool { return matches(e, s) }) || c.GetPath() != pathKind(r.Path) || c.GetProtocol() != protocol(r.Protocol) {
 				t.Fatalf("spec of %s has rule %v nobody wrote", s.ID, c)
 			}
 			ports, _ := ParsePorts(r.Ports)
@@ -188,8 +205,8 @@ func checkSound(t *testing.T, f Fleet, rules []Rule) {
 			}
 			for _, text := range c.GetSourceCidrs() {
 				p := pfx(text)
-				if p.Bits() == 0 && r.Source.Type != EndpointAny {
-					t.Fatalf("rule %s opened to the internet by %+v", r.ID, r.Source)
+				if p.Bits() == 0 && !r.hasSource(EndpointAny) {
+					t.Fatalf("rule %s opened to the internet by %+v", r.ID, r.Sources)
 				}
 				if !covered(p, allowed) {
 					t.Fatalf("rule %s allows %s, not covered by %v", r.ID, p, allowed)
