@@ -22,76 +22,75 @@ function Allowlist() {
   const can = useCan('operator')
   const query = useList<AllowEntry>(['allowlist'], '/allowlist')
   const [draft, setDraft] = useState<AllowEntry[]>()
+  const [adding, setAdding] = useState(false)
   const [cidr, setCidr] = useState('')
   const [note, setNote] = useState('')
+  const entries = draft ?? query.data ?? []
+  const close = () => {
+    setAdding(false)
+    setCidr('')
+    setNote('')
+  }
   return (
-    <Card title={t('ban.allow')} flush>
+    <Card
+      title={t('ban.allow')}
+      flush
+      actions={
+        can && query.data ? (
+          <>
+            {draft ? (
+              <Button size="sm" variant="primary" onClick={() => approve({ action: 'allowlist.set', params: { entries }, onDone: () => setDraft(undefined) })}>
+                {t('ban.allowSave')}
+              </Button>
+            ) : null}
+            <Button size="sm" onClick={() => setAdding(true)}>
+              {t('ban.allowAdd')}
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
       <p className="p-4 text-xs text-muted-foreground">{t('ban.allowHelp')}</p>
       <Loaded query={query}>
-        {(saved) => {
-          const entries = draft ?? saved
-          return (
-            <>
-              {entries.length ? (
-                <Rows ruled>
-                  {entries.map((e, i) => (
-                    <li key={`${e.cidr}-${i}`} className="flex items-center justify-between gap-2">
-                      <span>
-                        <span className="font-mono text-xs">{visible(e.cidr)}</span> <span className="text-xs text-muted-foreground">{visible(e.note)}</span>
-                      </span>
-                      {can ? (
-                        <IconButton
-                          size="sm"
-                          icon={<X size={14} />}
-                          label={`${t('common.delete')} ${visible(e.cidr)}`}
-                          onClick={() => setDraft(entries.filter((_, j) => j !== i))}
-                        />
-                      ) : null}
-                    </li>
-                  ))}
-                </Rows>
-              ) : (
-                <p className="p-4 text-xs text-muted-foreground">{t('empty.allow')}</p>
-              )}
-              {can ? (
-                <div className="flex min-w-0 flex-col gap-3.5 border-t border-border p-4">
-                  <form
-                    className="flex flex-wrap items-start gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      if (validCIDR(cidr)) {
-                        setDraft([...entries, { cidr, note }])
-                        setCidr('')
-                        setNote('')
-                      }
-                    }}
-                  >
-                    <Field
-                      label={t('ban.cidr')}
-                      value={cidr}
-                      onChange={(v) => setCidr(v.trim())}
-                      error={cidr && !validCIDR(cidr) ? t('rule.errCidr') : undefined}
+        {() =>
+          entries.length ? (
+            <Rows ruled>
+              {entries.map((e, i) => (
+                <li key={`${e.cidr}-${i}`} className="flex items-center justify-between gap-2">
+                  <span>
+                    <span className="font-mono text-xs">{visible(e.cidr)}</span> <span className="text-xs text-muted-foreground">{visible(e.note)}</span>
+                  </span>
+                  {can ? (
+                    <IconButton
+                      size="sm"
+                      icon={<X size={14} />}
+                      label={`${t('common.delete')} ${visible(e.cidr)}`}
+                      onClick={() => setDraft(entries.filter((_, j) => j !== i))}
                     />
-                    <Field label={t('common.note')} value={note} onChange={setNote} />
-                    <Button type="submit" className="mt-6" disabled={!validCIDR(cidr)}>
-                      {t('common.add')}
-                    </Button>
-                  </form>
-                  <div>
-                    <Button
-                      variant="primary"
-                      disabled={!draft}
-                      onClick={() => approve({ action: 'allowlist.set', params: { entries }, onDone: () => setDraft(undefined) })}
-                    >
-                      {t('ban.allowSave')}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-            </>
+                  ) : null}
+                </li>
+              ))}
+            </Rows>
+          ) : (
+            <p className="px-4 pb-4 text-xs text-muted-foreground">{t('empty.allow')}</p>
           )
-        }}
+        }
       </Loaded>
+      {adding ? (
+        <FormDialog
+          title={t('ban.allowAdd')}
+          submit={t('common.add')}
+          invalid={!validCIDR(cidr)}
+          onClose={close}
+          onSubmit={() => {
+            setDraft([...entries, { cidr, note }])
+            close()
+          }}
+        >
+          <Field label={t('ban.cidr')} value={cidr} onChange={(v) => setCidr(v.trim())} error={cidr && !validCIDR(cidr) ? t('rule.errCidr') : undefined} />
+          <Field label={t('common.note')} value={note} onChange={setNote} />
+        </FormDialog>
+      ) : null}
     </Card>
   )
 }
@@ -174,7 +173,7 @@ export function Bans() {
             {t('ban.unban')}
           </Button>
         ) : (
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-2">
             {!b.removing && b.missing_server_ids?.length ? (
               <Button size="sm" onClick={() => approve({ action: 'ban.add_range', params: { id: b.id }, note: t('ban.wideHelp') })}>
                 {t('ban.again')}

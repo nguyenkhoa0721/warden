@@ -160,7 +160,9 @@ export function Connections() {
   const servers = useServers().data ?? []
   const incidents = useGet<Overview>(['overview'], '/overview').data?.open_incidents ?? []
   const [params] = useSearchParams()
-  const checking = params.get('tab') === 'check'
+  const tab = params.get('tab')
+  const checking = tab === 'check'
+  const listing = tab === 'links'
   return (
     <>
       <PageTitle title={t('nav.connections')} />
@@ -173,54 +175,52 @@ export function Connections() {
               <Tabs
                 label={t('con.tabs')}
                 items={[
-                  { to: '/connections', text: t('con.links'), current: !checking },
+                  { to: '/connections', text: t('con.map'), current: !checking && !listing },
+                  { to: '/connections?tab=links', text: t('con.links'), current: listing },
                   { to: '/connections?tab=check', text: t('con.check'), current: checking },
                 ]}
               />
               {checking ? (
                 <Tools servers={servers} data={data} />
-              ) : (
-                <div className="flex flex-col gap-5">
-                  {servers.length ? (
-                    <Card title={t('con.diagram')} flush>
-                      <div className="rounded-b-lg bg-surface bg-dots px-4 py-6">
-                        <FleetMap servers={servers} edges={data.edges} incidents={incidents} />
-                      </div>
-                    </Card>
-                  ) : null}
-                  {data.edges.length === 0 ? (
-                    <Empty text={t('empty.connections')} />
-                  ) : (
-                    <div>
-                      <List
-                        label={t('nav.connections')}
-                        rows={data.edges.map((e, i) => ({ ...e, id: i }))}
-                        columns={[
-                          { header: t('fw.from'), field: 'from', rowHeader: true, ...long, renderCell: (e) => <Cut title={name(e.from)} /> },
-                          { header: t('fw.to'), field: 'to', ...long, renderCell: (e) => <Cut title={name(e.to)} /> },
-                          { header: t('fw.path'), field: 'path', sortable: true, renderCell: (e) => (e.path === 'wireguard' ? 'WireGuard' : 'IP') },
-                          { header: t('con.route'), field: 'route', ...long, renderCell: (e) => <Cut title={routeText(t, e, name)} /> },
-                          {
-                            header: t('con.latency'),
-                            field: 'latency_ms',
-                            sortable: true,
-                            align: 'end',
-                            renderCell: (e) => (e.latency_ms !== undefined ? `${e.latency_ms} ms` : '–'),
-                          },
-                          {
-                            header: t('common.status'),
-                            field: 'status',
-                            sortable: true,
-                            renderCell: (e) => (
-                              <Badge tone={linkUp(e.status) ? 'ok' : 'bad'} dot>
-                                {lookup(t, 'link', e.status)}
-                              </Badge>
-                            ),
-                          },
-                        ]}
-                      />
+              ) : !listing ? (
+                servers.length ? (
+                  <Card title={t('con.diagram')} flush>
+                    <div className="rounded-b-lg bg-surface bg-dots px-4 py-6">
+                      <FleetMap servers={servers} edges={data.edges} incidents={incidents} />
                     </div>
-                  )}
+                  </Card>
+                ) : null
+              ) : data.edges.length === 0 ? (
+                <Empty text={t('empty.connections')} />
+              ) : (
+                <div>
+                  <List
+                    label={t('nav.connections')}
+                    rows={data.edges.map((e, i) => ({ ...e, id: i }))}
+                    columns={[
+                      { header: t('fw.from'), field: 'from', rowHeader: true, ...long, renderCell: (e) => <Cut title={name(e.from)} /> },
+                      { header: t('fw.to'), field: 'to', ...long, renderCell: (e) => <Cut title={name(e.to)} /> },
+                      { header: t('fw.path'), field: 'path', sortable: true, renderCell: (e) => (e.path === 'wireguard' ? 'WireGuard' : 'IP') },
+                      { header: t('con.route'), field: 'route', ...long, renderCell: (e) => <Cut title={routeText(t, e, name)} /> },
+                      {
+                        header: t('con.latency'),
+                        field: 'latency_ms',
+                        sortable: true,
+                        align: 'end',
+                        renderCell: (e) => (e.latency_ms !== undefined ? `${e.latency_ms} ms` : '–'),
+                      },
+                      {
+                        header: t('common.status'),
+                        field: 'status',
+                        sortable: true,
+                        renderCell: (e) => (
+                          <Badge tone={linkUp(e.status) ? 'ok' : 'bad'} dot>
+                            {lookup(t, 'link', e.status)}
+                          </Badge>
+                        ),
+                      },
+                    ]}
+                  />
                 </div>
               )}
             </>

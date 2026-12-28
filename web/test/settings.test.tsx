@@ -25,6 +25,8 @@ function hub(settings: unknown, saved: unknown = {}) {
   return puts
 }
 
+const edit = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: `Edit ${name}` }))
+
 const show = (at: string) =>
   renderWithClient(
     <MemoryRouter initialEntries={[at]}>
@@ -37,7 +39,8 @@ const show = (at: string) =>
 it('saves administrator addresses behind a passkey and says when firewalls get them', async () => {
   const puts = hub({ network: { admin_cidrs: '203.0.113.10/32' } })
   show('/settings/network')
-  const input = (await screen.findByLabelText('Administrator addresses')) as HTMLInputElement
+  await edit('Administrator addresses')
+  const input = (await screen.findByRole('textbox', { name: 'Administrator addresses' })) as HTMLInputElement
   expect(input.value).toBe('203.0.113.10/32')
   expect(screen.getByText(/A wrong entry can lock you out/)).toBeTruthy()
   expect(screen.queryByText(/with the next apply/)).toBeNull()
@@ -62,7 +65,8 @@ it('turns automatic freezing on behind a passkey', async () => {
 it('shows what the hub warns about after a save', async () => {
   hub({ network: {} }, { warnings: ['Your address is not in the list'] })
   show('/settings/network')
-  fireEvent.change(await screen.findByLabelText('Administrator addresses'), { target: { value: '198.51.100.7' } })
+  await edit('Administrator addresses')
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Administrator addresses' }), { target: { value: '198.51.100.7' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
   expect(await screen.findByText('Your address is not in the list')).toBeTruthy()
 })
@@ -70,6 +74,7 @@ it('shows what the hub warns about after a save', async () => {
 it('removes a stored secret only after a confirmation, behind a passkey', async () => {
   const puts = hub({ alerts: { telegram_bot_token: { set: true }, smtp_password: { set: false } } })
   show('/settings/alerts')
+  await edit('Telegram')
   fireEvent.click(await screen.findByRole('button', { name: 'Delete Telegram bot token' }))
   expect(screen.queryByRole('button', { name: 'Delete SMTP password' })).toBeNull()
   expect(puts).toEqual([])
@@ -92,6 +97,7 @@ it.each([
   vi.stubEnv('TZ', zone)
   const puts = hub({ alerts: { quiet_start: stored[0], quiet_end: stored[1] } })
   show('/settings/alerts')
+  await edit('Quiet hours')
   const from = (await screen.findByLabelText('Quiet hours from')) as HTMLInputElement
   const to = screen.getByLabelText('Quiet hours to') as HTMLInputElement
   expect([from.value, to.value]).toEqual(shown)
@@ -105,6 +111,7 @@ it.each([
 it('saves thresholds with their exceptions, and refuses a percentage out of range', async () => {
   const puts = hub({ detect: { overrides: '[{"scope":"server","id":"s9","disk_percent":70}]' } })
   show('/settings/detect')
+  await edit('Alert thresholds')
   const disk = (await screen.findAllByLabelText('Disk %'))[0] as HTMLInputElement
   const save = screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement
   expect([disk.value, save.disabled]).toEqual(['85', true])
@@ -120,6 +127,7 @@ it('saves thresholds with their exceptions, and refuses a percentage out of rang
 it('sets the least severity a channel receives', async () => {
   const puts = hub({ alerts: { slack_min_severity: 'info' } })
   show('/settings/alerts')
+  await edit('Slack')
   const slack = (await screen.findByLabelText('Slack: send')) as HTMLSelectElement
   expect(slack.value).toBe('')
   fireEvent.change(slack, { target: { value: 'critical' } })

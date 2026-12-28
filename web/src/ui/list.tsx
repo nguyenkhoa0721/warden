@@ -31,6 +31,17 @@ export const Rows = ({
   </ul>
 )
 
+/** One thing that can be changed: what it is, what it is now, and the way to change it. */
+export const Setting = ({ name, value, children }: { name: ReactNode; value?: ReactNode; children?: ReactNode }) => (
+  <li className="flex items-center justify-between gap-4">
+    <div className="min-w-0">
+      <div className="font-medium">{name}</div>
+      {value ? <div className="text-xs text-muted-foreground">{value}</div> : null}
+    </div>
+    {children ? <div className="flex shrink-0 items-center gap-2">{children}</div> : null}
+  </li>
+)
+
 /** Names on the left, their values on the right. */
 export const Facts = ({ children }: { children: ReactNode }) => <Rows tight>{children}</Rows>
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Ellipsis, Plus } from 'lucide-react'
 import { Cut, CutRaw, ErrorBanner, Loaded, PageTitle, Time } from '../components/common'
 import { List, long, type Col } from '../components/table'
 import { Checks, Choice, CopyBlock, Field, FormDialog } from '../components/form'
@@ -8,9 +8,9 @@ import { lookup, useT } from '../lib/i18n'
 import { useCan, useChange, useList, useServers } from '../lib/queries'
 import type { AiCall, AiClient, AiClientSecret } from '../lib/types'
 import { visible } from '../lib/untrusted'
-import { Button } from '../ui/button'
+import { Button, IconButton } from '../ui/button'
 import { Badge, Empty } from '../ui/feedback'
-import { Dialog } from '../ui/overlay'
+import { Dialog, Menu } from '../ui/overlay'
 
 const ACT_TOOLS = ['ban_ip_temporarily', 'freeze_workload', 'acknowledge_incident', 'run_check']
 
@@ -95,17 +95,15 @@ export function Ai() {
       header: t('common.actions'),
       id: 'act',
       renderCell: (c) => (
-        <span className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => edit(c)}>
-            {t('common.edit')}
-          </Button>
-          <Button size="sm" onClick={() => patch.mutate(c)}>
-            {c.enabled ? t('ai.disable') : t('ai.enable')}
-          </Button>
-          <Button size="sm" variant="danger" onClick={() => setDialog({ remove: c })}>
-            {t('common.delete')}
-          </Button>
-        </span>
+        <Menu
+          trigger={<IconButton size="sm" icon={<Ellipsis size={15} />} label={t('ai.clientActions', { name: visible(c.name) })} />}
+          entries={[
+            { label: t('common.edit'), onSelect: () => edit(c) },
+            { label: c.enabled ? t('ai.disable') : t('ai.enable'), onSelect: () => patch.mutate(c) },
+            'separator',
+            { label: t('common.delete'), danger: true, onSelect: () => setDialog({ remove: c }) },
+          ]}
+        />
       ),
     },
   ]

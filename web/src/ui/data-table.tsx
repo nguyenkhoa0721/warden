@@ -14,6 +14,8 @@ export interface Column<D> {
   /** Takes the room left over; its cells are cut to fit. */
   grow?: boolean
   rowHeader?: boolean
+  /** Left out where the window is too narrow for every column. */
+  wideOnly?: boolean
 }
 
 const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '')
@@ -37,7 +39,12 @@ export function DataTable<D extends { id: string | number }>({
 }) {
   const [sort, setSort] = useState<{ field: keyof D & string; down: boolean }>()
   const sorted = sort ? rows.toSorted((a, b) => compare(a[sort.field], b[sort.field]) * (sort.down ? -1 : 1)) : rows
-  const cls = (c: Column<D>) => cn(c.align === 'end' && 'text-right tabular-nums', c.grow ? 'w-full max-w-0 min-w-35 max-nav:max-w-60' : 'whitespace-nowrap')
+  const cls = (c: Column<D>) =>
+    cn(
+      c.wideOnly && 'max-wide:hidden',
+      c.align === 'end' && 'text-right tabular-nums',
+      c.grow ? 'w-full max-w-0 min-w-35 max-nav:max-w-60' : 'whitespace-nowrap',
+    )
   return (
     <Table aria-label={label}>
       <TableHeader>
@@ -49,7 +56,7 @@ export function DataTable<D extends { id: string | number }>({
               <TableHead
                 key={c.id ?? c.field}
                 scope="col"
-                className={cn(c.align === 'end' && 'text-right', c.grow && 'w-full max-w-0 min-w-35 max-nav:max-w-60')}
+                className={cn(c.wideOnly && 'max-wide:hidden', c.align === 'end' && 'text-right', c.grow && 'w-full max-w-0 min-w-35 max-nav:max-w-60')}
                 aria-sort={active ? (sort.down ? 'descending' : 'ascending') : undefined}
               >
                 {c.sortable && c.field ? (

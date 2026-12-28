@@ -84,7 +84,7 @@ function Check({
               {visible(r.error, 500)}
             </Callout>
           ) : !found ? (
-            <Empty text={t('check.none')} />
+            <p className="text-xs text-muted-foreground">{t('check.none')}</p>
           ) : (
             <>
               {found.remarks.map((f, i) => (

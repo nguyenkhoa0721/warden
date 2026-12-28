@@ -238,7 +238,6 @@ function DefenceMode() {
   const unavailable = query.error instanceof ApiError && query.error.code === 'unavailable'
   return (
     <Card title={t('rdy.defence')}>
-      <p className="mb-4 text-xs text-muted-foreground">{t('rdy.defenceHelp')}</p>
       {unavailable ? (
         <p>
           {t('rdy.defenceMissing')} <Link to="/settings/integrations">{t('set.integrations')}</Link>
@@ -263,21 +262,8 @@ function DefenceMode() {
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-start gap-2">
-                    <Choice
-                      label={t('ban.duration')}
-                      value={minutes}
-                      onChange={setMinutes}
-                      options={[
-                        ['15', t('rdy.minutes', { n: 15 })],
-                        ['60', t('rdy.hours', { n: 1 })],
-                        ['240', t('rdy.hours', { n: 4 })],
-                        ['1440', t('rdy.hours', { n: 24 })],
-                      ]}
-                    />
-                    <Button className="mt-6" onClick={() => setConfirming(true)}>
-                      {t('rdy.defenceOn')}
-                    </Button>
+                  <div>
+                    <Button onClick={() => setConfirming(true)}>{t('rdy.defenceOn')}</Button>
                   </div>
                 )
               ) : null}
@@ -297,7 +283,19 @@ function DefenceMode() {
           }}
           onSubmit={() => set.mutate(true, { onSuccess: () => setConfirming(false) })}
         >
+          <p>{t('rdy.defenceHelp')}</p>
           <p>{t('rdy.defenceConfirm')}</p>
+          <Choice
+            label={t('ban.duration')}
+            value={minutes}
+            onChange={setMinutes}
+            options={[
+              ['15', t('rdy.minutes', { n: 15 })],
+              ['60', t('rdy.hours', { n: 1 })],
+              ['240', t('rdy.hours', { n: 4 })],
+              ['1440', t('rdy.hours', { n: 24 })],
+            ]}
+          />
         </FormDialog>
       ) : null}
     </Card>

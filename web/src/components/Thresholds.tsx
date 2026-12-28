@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useT, type Key } from '../lib/i18n'
-import { MAX_OVERRIDES_BYTES, parseOverrides, PERCENTS, validPercent, writeOverrides, type Override, type Percent } from '../lib/overrides'
+import { DEFAULTS, MAX_OVERRIDES_BYTES, parseOverrides, PERCENTS, validPercent, writeOverrides, type Override, type Percent } from '../lib/overrides'
 import { useChange, useGroups, useServers } from '../lib/queries'
 import type { Settings } from '../lib/types'
 import { visible } from '../lib/untrusted'
@@ -10,11 +10,10 @@ import { Warnings } from './ApprovalDialog'
 import { ErrorBanner } from './common'
 import { Choice, Field } from './form'
 
-const DEFAULTS: Record<Percent, string> = { disk_percent: '85', memory_percent: '90', inode_percent: '85' }
 type Saved = { warnings?: string[] } | undefined
 
 /** The levels at which a full disk or memory raises an incident, with exceptions. */
-export function Thresholds({ stored }: { stored: Settings[string] }) {
+export function Thresholds({ stored, onSaved }: { stored: Settings[string]; onSaved: () => void }) {
   const t = useT()
   const servers = useServers().data ?? []
   const groups = useGroups().data ?? []
@@ -67,9 +66,11 @@ export function Thresholds({ stored }: { stored: Settings[string] }) {
         e.preventDefault()
         if (invalid) return
         save.mutate(undefined, {
-          onSuccess: () => {
+          onSuccess: (done) => {
             setEdited({})
             setRows(undefined)
+            // A warning has to be read, so the form stays.
+            if (!done?.warnings?.length) onSaved()
           },
         })
       }}

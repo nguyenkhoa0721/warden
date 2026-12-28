@@ -100,8 +100,8 @@ it('removes only a job that has a path and a hash', async () => {
   expect(approve).toHaveBeenCalledWith({ action: 'job.remove', params: { server_id: 's1', path: '/etc/cron.d/x', sha256: 'h' } })
 })
 
-it('lists flagged web requests under AppSec', async () => {
-  page('settings', {
+it('lists flagged web requests with the other security checks', async () => {
+  page('security', {
     'GET /servers/s1/checks/waf_requests': () => done('waf_requests', { rule: 'vpatch-env', source_ip: '192.0.2.1', events: '3', message: '<b>x</b>' }),
   })
   await waitFor(() => expect(screen.getByText('vpatch-env')).toBeTruthy())

@@ -1,3 +1,5 @@
+/** What the hub uses until a level is set. */
+export const DEFAULTS: Record<Percent, string> = { disk_percent: '85', memory_percent: '90', inode_percent: '85' }
 export const PERCENTS = ['disk_percent', 'memory_percent', 'inode_percent'] as const
 export type Percent = (typeof PERCENTS)[number]
 export const MAX_OVERRIDES_BYTES = 4096

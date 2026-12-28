@@ -71,8 +71,8 @@ export function Servers() {
     { header: 'CPU', field: 'cpu_percent', sortable: true, renderCell: (s) => <Load server={s} kind="cpu" value={s.cpu_percent} /> },
     { header: t('srv.memory'), field: 'memory_percent', sortable: true, renderCell: (s) => <Load server={s} kind="memory" value={s.memory_percent} /> },
     { header: t('srv.disk'), field: 'disk_percent', sortable: true, renderCell: (s) => <Load server={s} kind="disk" value={s.disk_percent} /> },
-    { header: t('srv.fwMode'), field: 'firewall_mode', sortable: true, renderCell: (s) => <FirewallChip server={s} /> },
-    { header: t('srv.lastSeen'), field: 'last_seen_at', sortable: true, renderCell: (s) => <Time at={s.last_seen_at} /> },
+    { header: t('srv.fwMode'), field: 'firewall_mode', sortable: true, wideOnly: true, renderCell: (s) => <FirewallChip server={s} /> },
+    { header: t('srv.lastSeen'), field: 'last_seen_at', sortable: true, wideOnly: true, renderCell: (s) => <Time at={s.last_seen_at} /> },
   ]
   const none = query.data?.length === 0
   const close = () => {

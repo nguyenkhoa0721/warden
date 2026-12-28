@@ -6,6 +6,9 @@ import { Warnings } from '../components/ApprovalDialog'
 import { Cut, ErrorBanner, Loaded, PageTitle, Time } from '../components/common'
 import { List, long, type Col } from '../components/table'
 import { Thresholds } from '../components/Thresholds'
+import { DEFAULTS, parseOverrides, PERCENTS, type Percent } from '../lib/overrides'
+import { Dialog } from '../ui/overlay'
+import { Rows, Setting } from '../ui/list'
 import { Checks, Choice, Field, FormDialog, Switch } from '../components/form'
 import { HubState } from '../components/HubState'
 import { enc, post } from '../lib/api'
@@ -73,13 +76,62 @@ const SECTIONS: [Section, Key, boolean][] = [
 const ACCOUNT: Section[] = ['passkeys', 'appearance']
 const heading = 'px-2 pb-1 text-2xs font-semibold tracking-wider text-faint uppercase max-mid:hidden'
 
-function SettingsForm({ section, data }: { section: keyof typeof FORMS; data: Data }) {
+/** The things one dialog edits together. A group of one field goes by that field's name. */
+const GROUPS: Record<keyof typeof FORMS, [Key, string[]][]> = {
+  network: [
+    ['set.f.admin_cidrs', ['admin_cidrs']],
+    ['set.f.mcp_cidrs', ['mcp_cidrs']],
+  ],
+  alerts: [
+    ['set.g.telegram', ['telegram_bot_token', 'telegram_chat_id', 'telegram_min_severity']],
+    ['set.g.slack', ['slack_webhook_url', 'slack_min_severity']],
+    ['set.g.webhook', ['webhook_url', 'webhook_secret', 'webhook_min_severity']],
+    ['set.g.email', ['smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'email_to', 'email_min_severity']],
+    ['set.g.quiet', ['quiet_start', 'quiet_end']],
+  ],
+  integrations: [
+    ['set.g.coolify', ['coolify_url', 'coolify_token']],
+    ['set.g.cloudflare', ['cloudflare_token', 'cloudflare_zone_id']],
+  ],
+}
+const kindOf = (section: keyof typeof FORMS, key: string) => FORMS[section].find(([k]) => k === key)![1]
+/** A stored value as text; a secret comes as {set} and has none. */
+const plainText = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
+const isSet = (current: unknown) => (typeof current === 'object' ? !!(current as { set?: boolean } | null)?.set : current !== undefined && current !== '')
+
+/** What a group holds now, in a line. Secrets are never read back. */
+function summary(t: ReturnType<typeof useT>, section: keyof typeof FORMS, keys: string[], stored: Data[string]) {
+  const filled = keys.filter((key) => kindOf(section, key) !== 'severity' && isSet(stored[key]))
+  if (!filled.length) return t('set.notSet')
+  if (filled.some((key) => kindOf(section, key) === 'time')) return keys.map((key) => utcToLocal(plainText(stored[key]))).join(' – ')
+  const plain = filled.filter((key) => kindOf(section, key) !== 'secret' && kindOf(section, key) !== 'number')
+  const text = plain.map((key) => visible(plainText(stored[key]), 200)).join(' · ')
+  return text || t('set.configured')
+}
+
+function EditSettings({
+  section,
+  title,
+  keys,
+  stored,
+  onClose,
+  onSaved,
+  onRemove,
+}: {
+  section: keyof typeof FORMS
+  title: string
+  keys: string[]
+  stored: Data[string]
+  onClose: () => void
+  onSaved: (saved: Saved, admin: boolean) => void
+  onRemove: (key: string) => void
+}) {
   const t = useT()
-  const stored = data[section] ?? {}
   const [values, setValues] = useState<Record<string, string>>({})
   const save = useChange<void, Saved>(() => {
     const body: Record<string, string | number> = {}
-    for (const [key, kind] of FORMS[section]) {
+    for (const key of keys) {
+      const kind = kindOf(section, key)
       const v = values[key]
       // A blank secret means "keep the current one".
       if (v === undefined || (kind === 'secret' && v === '')) continue
@@ -87,7 +139,76 @@ function SettingsForm({ section, data }: { section: keyof typeof FORMS; data: Da
     }
     return { method: 'PUT', path: '/settings', body: { [section]: body } }
   }, [['settings']])
-  const [adminSaved, setAdminSaved] = useState(false)
+  return (
+    <FormDialog
+      title={title}
+      submit={t('common.save')}
+      invalid={Object.keys(values).length === 0}
+      pending={save.isPending}
+      error={save.error}
+      onClose={onClose}
+      onSubmit={() => save.mutate(undefined, { onSuccess: (saved) => onSaved(saved, 'admin_cidrs' in values) })}
+    >
+      {keys.map((key) => {
+        const kind = kindOf(section, key)
+        const current = stored[key]
+        const set = typeof current === 'object' && current.set
+        const label = t(`set.f.${key}` as Key)
+        const shown = kind === 'secret' || typeof current === 'object' ? '' : kind === 'time' ? utcToLocal(String(current ?? '')) : String(current ?? '')
+        if (kind === 'severity') {
+          // "info" and nothing mean the same: everything.
+          const value = values[key] ?? (typeof current === 'string' && current !== 'info' ? current : '')
+          return (
+            <Choice
+              key={key}
+              label={label}
+              value={value}
+              onChange={(v) => setValues((s) => ({ ...s, [key]: v }))}
+              options={[
+                ['', t('set.severityAll')],
+                ['warning', t('set.severityWarning')],
+                ['critical', t('set.severityCritical')],
+              ]}
+            />
+          )
+        }
+        return (
+          <div key={key} className="flex min-w-0 flex-col items-start gap-2 *:first:self-stretch">
+            <Field
+              label={label}
+              type={kind === 'secret' ? 'password' : kind === 'text' ? 'text' : kind}
+              autoComplete={kind === 'secret' ? 'new-password' : 'off'}
+              help={
+                kind === 'secret'
+                  ? set
+                    ? t('set.secretSet')
+                    : t('set.secretUnset')
+                  : kind === 'time'
+                    ? t('set.zone', { zone: zoneName() })
+                    : HELP[key]
+                      ? t(HELP[key])
+                      : undefined
+              }
+              value={values[key] ?? shown}
+              onChange={(v) => setValues((s) => ({ ...s, [key]: v }))}
+            />
+            {kind === 'secret' && set ? (
+              <Button type="button" size="sm" variant="danger" aria-label={t('set.removeNamed', { name: label })} onClick={() => onRemove(key)}>
+                {t('common.delete')}
+              </Button>
+            ) : null}
+          </div>
+        )
+      })}
+    </FormDialog>
+  )
+}
+
+function SettingsList({ section, data }: { section: keyof typeof FORMS; data: Data }) {
+  const t = useT()
+  const stored = data[section] ?? {}
+  const [editing, setEditing] = useState<[Key, string[]]>()
+  const [saved, setSaved] = useState<{ warnings?: string[]; admin: boolean }>()
   const [removing, setRemoving] = useState<string>()
   const remove = useChange<string, Saved>((key) => ({ method: 'PUT', path: '/settings', body: { [section]: { [key]: '' } } }), [['settings']])
   const closeRemove = () => {
@@ -96,91 +217,59 @@ function SettingsForm({ section, data }: { section: keyof typeof FORMS; data: Da
   }
   const test = useMutation({ mutationFn: () => post('/settings/alerts/test') })
   return (
-    <>
-      <form
-        className="flex max-w-140 min-w-0 flex-col gap-3.5"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const admin = 'admin_cidrs' in values
-          save.mutate(undefined, {
-            onSuccess: () => {
-              setValues({})
-              setAdminSaved(admin)
-            },
-          })
-        }}
+    <div className="flex max-w-180 flex-col gap-3">
+      <ErrorBanner error={test.error} />
+      <Card
+        title={t(`set.${section}`)}
+        flush
+        actions={
+          section === 'alerts' ? (
+            <>
+              <span role="status" className="text-xs text-muted-foreground">
+                {test.isSuccess ? t('set.testSent') : ''}
+              </span>
+              <Button size="sm" loading={test.isPending} onClick={() => test.mutate()}>
+                {t('set.test')}
+              </Button>
+            </>
+          ) : undefined
+        }
       >
-        <ErrorBanner error={save.error ?? test.error} />
-        {FORMS[section].map(([key, kind]) => {
-          const current = stored[key]
-          const set = typeof current === 'object' && current.set
-          const label = t(`set.f.${key}` as Key)
-          const shown = kind === 'secret' || typeof current === 'object' ? '' : kind === 'time' ? utcToLocal(String(current ?? '')) : String(current ?? '')
-          if (kind === 'severity') {
-            // "info" and nothing mean the same: everything.
-            const value = values[key] ?? (typeof current === 'string' && current !== 'info' ? current : '')
-            return (
-              <Choice
-                key={key}
-                label={label}
-                value={value}
-                onChange={(v) => setValues((s) => ({ ...s, [key]: v }))}
-                options={[
-                  ['', t('set.severityAll')],
-                  ['warning', t('set.severityWarning')],
-                  ['critical', t('set.severityCritical')],
-                ]}
-              />
-            )
-          }
-          return (
-            <div key={key} className="flex min-w-0 flex-col gap-3.5">
-              <Field
-                label={label}
-                type={kind === 'secret' ? 'password' : kind === 'text' ? 'text' : kind}
-                autoComplete={kind === 'secret' ? 'new-password' : 'off'}
-                help={
-                  kind === 'secret'
-                    ? set
-                      ? t('set.secretSet')
-                      : t('set.secretUnset')
-                    : kind === 'time'
-                      ? t('set.zone', { zone: zoneName() })
-                      : HELP[key]
-                        ? t(HELP[key])
-                        : undefined
-                }
-                value={values[key] ?? shown}
-                onChange={(v) => setValues((s) => ({ ...s, [key]: v }))}
-              />
-              {kind === 'secret' && set ? (
-                <div>
-                  <Button type="button" size="sm" variant="danger" aria-label={t('set.removeNamed', { name: label })} onClick={() => setRemoving(key)}>
-                    {t('common.delete')}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          )
-        })}
-        <Warnings warnings={warningsOf(save.data)} />
-        {adminSaved ? (
-          <p role="status">
-            {t('set.adminApply')} <Link to="/firewall">{t('nav.firewall')}</Link>
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" loading={save.isPending} disabled={Object.keys(values).length === 0}>
-            {t('common.save')}
-          </Button>
-          {section === 'alerts' ? (
-            <Button type="button" loading={test.isPending} onClick={() => test.mutate()}>
-              {t('set.test')}
-            </Button>
-          ) : null}
-          <span role="status">{save.isSuccess && Object.keys(values).length === 0 ? t('common.saved') : test.isSuccess ? t('set.testSent') : ''}</span>
-        </div>
-      </form>
+        <Rows>
+          {GROUPS[section].map(([title, keys]) => (
+            <Setting key={title} name={t(title)} value={summary(t, section, keys, stored)}>
+              <Button size="sm" aria-label={t('set.editNamed', { name: t(title) })} onClick={() => setEditing([title, keys])}>
+                {t('common.edit')}
+              </Button>
+            </Setting>
+          ))}
+        </Rows>
+      </Card>
+      <Warnings warnings={warningsOf(saved)} />
+      {saved?.admin ? (
+        <p role="status">
+          {t('set.adminApply')} <Link to="/firewall">{t('nav.firewall')}</Link>
+        </p>
+      ) : saved ? (
+        <p role="status">{t('common.saved')}</p>
+      ) : null}
+      {editing ? (
+        <EditSettings
+          section={section}
+          title={t(editing[0])}
+          keys={editing[1]}
+          stored={stored}
+          onClose={() => setEditing(undefined)}
+          onSaved={(done, admin) => {
+            setEditing(undefined)
+            setSaved({ warnings: done?.warnings, admin })
+          }}
+          onRemove={(key) => {
+            setEditing(undefined)
+            setRemoving(key)
+          }}
+        />
+      ) : null}
       {removing ? (
         <FormDialog
           danger
@@ -189,33 +278,18 @@ function SettingsForm({ section, data }: { section: keyof typeof FORMS; data: Da
           pending={remove.isPending}
           error={remove.error}
           onClose={closeRemove}
-          onSubmit={() =>
-            remove.mutate(removing, {
-              onSuccess: () => {
-                setValues((old) => Object.fromEntries(Object.entries(old).filter(([field]) => field !== removing)))
-                closeRemove()
-              },
-            })
-          }
+          onSubmit={() => remove.mutate(removing, { onSuccess: closeRemove })}
         >
           <p>{t('set.removeHelp')}</p>
         </FormDialog>
       ) : null}
-    </>
+    </div>
   )
 }
 
 function Stored({ section }: { section: keyof typeof FORMS }) {
   const query = useGet<Data>(['settings'], '/settings')
-  return (
-    <Loaded query={query}>
-      {(data) => (
-        <Card>
-          <SettingsForm key={section} section={section} data={data} />
-        </Card>
-      )}
-    </Loaded>
-  )
+  return <Loaded query={query}>{(data) => <SettingsList key={section} section={section} data={data} />}</Loaded>
 }
 
 function AutoFreeze({ on }: { on: boolean }) {
@@ -238,8 +312,59 @@ function AutoFreeze({ on }: { on: boolean }) {
   )
 }
 
-function Detection() {
+/** The levels as they stand; changing them happens in a dialog. */
+function ThresholdsCard({ stored }: { stored: Data[string] }) {
   const t = useT()
+  const servers = useServers().data ?? []
+  const groups = useGroups().data ?? []
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const levels = (values: Partial<Record<Percent, string>>) =>
+    PERCENTS.filter((k) => values[k])
+      .map((k) => `${t(`set.f.${k}`)} ${visible(values[k]!)}`)
+      .join(' · ')
+  const current = Object.fromEntries(PERCENTS.map((k) => [k, plainText(stored[k]) || DEFAULTS[k]]))
+  return (
+    <Card
+      title={t('set.thresholds')}
+      flush
+      actions={
+        <Button size="sm" aria-label={t('set.editNamed', { name: t('set.thresholds') })} onClick={() => setEditing(true)}>
+          {t('common.edit')}
+        </Button>
+      }
+    >
+      <Rows>
+        <Setting name={t('set.allServers')} value={levels(current)} />
+        {parseOverrides(stored.overrides).map((o, i) => (
+          <Setting
+            key={i}
+            name={`${t(`set.scope.${o.scope}`)}: ${visible((o.scope === 'server' ? servers : groups).find((x) => x.id === o.id)?.name ?? o.id)}`}
+            value={levels(o)}
+          />
+        ))}
+      </Rows>
+      {saved ? (
+        <p className="px-4 pb-3 text-xs text-muted-foreground" role="status">
+          {t('common.saved')}
+        </p>
+      ) : null}
+      {editing ? (
+        <Dialog title={t('set.thresholds')} close={t('common.close')} onClose={() => setEditing(false)} wide>
+          <Thresholds
+            stored={stored}
+            onSaved={() => {
+              setEditing(false)
+              setSaved(true)
+            }}
+          />
+        </Dialog>
+      ) : null}
+    </Card>
+  )
+}
+
+function Detection() {
   const query = useGet<Data>(['settings'], '/settings')
   // Absent until first set, which the hub treats as off.
   return (
@@ -249,9 +374,7 @@ function Detection() {
           <Card>
             <AutoFreeze on={data.detect?.auto_freeze === true} />
           </Card>
-          <Card title={t('set.thresholds')}>
-            <Thresholds stored={data.detect ?? {}} />
-          </Card>
+          <ThresholdsCard stored={data.detect ?? {}} />
         </div>
       )}
     </Loaded>
@@ -452,7 +575,7 @@ function Groups() {
                 id: 'act',
                 renderCell: (g) =>
                   can ? (
-                    <span className="flex flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-2">
                       <Button size="sm" onClick={() => open(g)}>
                         {t('common.edit')}
                       </Button>
@@ -521,7 +644,7 @@ export function Settings() {
     <Link
       key={id}
       className={cn(
-        'flex min-h-7.5 shrink-0 items-center rounded-sm px-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground hover:no-underline',
+        'flex min-h-8 shrink-0 items-center rounded-sm px-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground hover:no-underline',
         id === section && 'bg-secondary text-foreground',
       )}
       to={`/settings/${id}`}

@@ -190,6 +190,7 @@ describe('standby and backup', () => {
   it('writes the webhook secret without ever reading it back', async () => {
     const calls = fakeHub({ 'GET /session': session, 'GET /settings': () => ({ alerts: { webhook_secret: { set: true } } }), 'PUT /settings': () => ({}) })
     show('/settings/alerts', '/settings/:section?', <Settings />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Webhook' }))
     const input = (await screen.findByLabelText('Webhook signing secret')) as HTMLInputElement
     expect(input.type).toBe('password')
     expect(input.value).toBe('')

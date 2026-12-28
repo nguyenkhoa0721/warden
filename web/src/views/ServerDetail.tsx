@@ -1,27 +1,26 @@
 import { useState } from 'react'
 import { Server as ServerIcon, SquareTerminal } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { ServerFirewall } from '../components/ServerFirewall'
+import { ServerSettings } from '../components/ServerSettings'
 import { useApproval } from '../components/approval-context'
 import { Chart } from '../components/Chart'
 import { SshKeys, Updates, WebRequests } from '../components/ServerChecks'
-import { ErrorBanner, Loaded, PageTitle, Raw, Status, Time, useRawHeader, CutRaw } from '../components/common'
+import { Loaded, PageTitle, Status, Time, useRawHeader, CutRaw } from '../components/common'
 import { FirewallChip, Meters } from '../components/ServerNode'
 import { NotFollowing } from '../components/NotFollowing'
 import { List, long, type Col } from '../components/table'
-import { Checkbox, Checks, Choice, Field, FormDialog } from '../components/form'
+import { Field, FormDialog } from '../components/form'
 import { NotBlocking } from '../components/NotBlocking'
 import { enc } from '../lib/api'
 import { bytes, percent } from '../lib/format'
-import { lookup, useT, type Key, type T } from '../lib/i18n'
-import { useCan, useChange, useGet, useGroups, useList } from '../lib/queries'
+import { lookup, useT, type Key } from '../lib/i18n'
+import { useCan, useGet, useList } from '../lib/queries'
 import type { Container, FileEvent, Job, Login, Metrics, Process, ServerDetail as Data } from '../lib/types'
 import { visible } from '../lib/untrusted'
 import { Button } from '../ui/button'
-import { Card } from '../ui/card'
 import { Segmented, Tabs } from '../ui/controls'
 import { Badge, Callout, Tile } from '../ui/feedback'
-import { Fact, Facts, Rows } from '../ui/list'
 
 const TABS: [string, Key][] = [
   ['charts', 'srv.charts'],
@@ -275,249 +274,6 @@ function Jobs({ id }: { id: string }) {
   )
 }
 
-function KeyValues({ rows }: { rows: [string, string][] }) {
-  return (
-    <Facts>
-      {rows.map(([k, v], i) => (
-        <Fact key={i} name={k}>
-          <bdi className="font-mono text-xs">{v}</bdi>
-        </Fact>
-      ))}
-    </Facts>
-  )
-}
-
-// The host facts the hub sends; anything else has no label and is left out.
-const HOST_KEYS = ['hostname', 'kernel', 'arch', 'cpu_count', 'memory_bytes', 'has_docker', 'has_coolify', 'conflicting_firewalls'] as const
-
-function hostRows(t: T, host: Record<string, unknown>): [string, string][] {
-  return HOST_KEYS.flatMap((key): [string, string][] => {
-    const value = host[key]
-    if (value === undefined || value === '') return []
-    // Only worth a row when one was found; Coolify is the one recognised today.
-    if (key === 'has_coolify') return value === true ? [[t('host.has_coolify'), 'Coolify']] : []
-    const text = typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : key === 'memory_bytes' ? bytes(Number(value)) : visible(value, 300)
-    return [[t(`host.${key}`), text]]
-  })
-}
-
-function Settings({ server }: { server: Data }) {
-  const t = useT()
-  const approve = useApproval()
-  const can = useCan('operator')
-  const navigate = useNavigate()
-  const groups = useGroups().data ?? []
-  const [name, setName] = useState(server.name)
-  const [groupIds, setGroupIds] = useState(server.group_ids ?? [])
-  const [mbps, setMbps] = useState('100')
-  const appsec = server.appsec_mode ?? 'off'
-  const [mode, setMode] = useState<string>(appsec)
-  const [version, setVersion] = useState('')
-  const [removing, setRemoving] = useState(false)
-  const [network, setNetwork] = useState(server.private_network ?? '')
-  const [controller, setController] = useState(server.is_controller)
-  const confirmIp = useChange<string>(
-    (ip) => ({ method: 'PATCH', path: `/servers/${enc(server.id)}`, body: { confirm_ips: [ip] } }),
-    [['server', server.id], ['servers'], ['firewall']],
-  )
-  const unconfirmed = server.unconfirmed_ips ?? []
-  const save = useChange(
-    () => ({
-      method: 'PATCH',
-      path: `/servers/${enc(server.id)}`,
-      body: { name: name.trim(), group_ids: groupIds, private_network: network.trim(), is_controller: controller },
-    }),
-    [['server', server.id], ['servers'], ['groups']],
-  )
-  const remove = useChange(() => ({ method: 'DELETE', path: `/servers/${enc(server.id)}` }), [['servers'], ['overview']])
-  const isolated = server.status === 'isolated'
-  const bandwidth = Number(mbps)
-  return (
-    <div className="flex flex-col gap-5">
-      {unconfirmed.length || server.status === 'pending' ? (
-        <Card title={t('srv.unconfirmed')} flush>
-          <div className="flex min-w-0 flex-col gap-3.5 p-4">
-            <p>{unconfirmed.length ? t('srv.unconfirmedHelp') : t('srv.unconfirmedWait')}</p>
-            <ErrorBanner error={confirmIp.error} />
-          </div>
-          {unconfirmed.length ? (
-            <Rows ruled>
-              {unconfirmed.map((ip) => (
-                <li key={ip} className="flex flex-wrap items-center justify-between gap-2">
-                  <Raw value={ip} max={64} />
-                  {can ? (
-                    <Button
-                      size="sm"
-                      aria-label={t('srv.confirmIp', { ip: visible(ip, 64) })}
-                      loading={confirmIp.isPending && confirmIp.variables === ip}
-                      onClick={() => confirmIp.mutate(ip)}
-                    >
-                      {t('srv.confirm')}
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </Rows>
-          ) : null}
-        </Card>
-      ) : null}
-      <div className="grid grid-cols-2 items-start gap-4 max-wide:grid-cols-1">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          {can ? (
-            <Card title={t('srv.general')}>
-              <form
-                className="flex min-w-0 flex-col gap-3.5"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (name.trim()) save.mutate()
-                }}
-              >
-                <ErrorBanner error={save.error} />
-                <Field label={t('common.name')} value={name} onChange={setName} error={name.trim() ? undefined : t('srv.needUpdate')} />
-                <Checks label={t('srv.groups')} options={groups.map((g) => [g.id, visible(g.name)])} selected={groupIds} onChange={setGroupIds} />
-                <Field label={t('srv.privateNetwork')} help={t('srv.privateNetworkHelp')} value={network} onChange={setNetwork} />
-                <div>
-                  <Checkbox label={t('srv.isController')} checked={controller} onChange={setController} />
-                  <p className="text-xs text-muted-foreground">{t('srv.isControllerHelp')}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" variant="primary" loading={save.isPending}>
-                    {t('common.save')}
-                  </Button>
-                  {save.isSuccess ? <span role="status">{t('common.saved')}</span> : null}
-                </div>
-              </form>
-            </Card>
-          ) : null}
-          {can ? (
-            <>
-              <Card title={t('srv.traps')}>
-                <div className="flex min-w-0 flex-col gap-3.5">
-                  <p className="text-xs text-muted-foreground">{t('srv.trapsHelp')}</p>
-                  <div>
-                    <Button onClick={() => approve({ action: 'traps.set', params: { server_id: server.id, enabled: !server.traps_enabled } })}>
-                      {server.traps_enabled ? t('srv.disableTraps') : t('srv.enableTraps')}
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-              <Card title={t('srv.relay')}>
-                <div className="flex flex-wrap items-start gap-2">
-                  {!server.is_relay ? <Field label={t('srv.maxMbps')} type="number" value={mbps} onChange={setMbps} /> : null}
-                  <Button
-                    className={server.is_relay ? undefined : 'mt-6'}
-                    disabled={!server.is_relay && !(bandwidth > 0)}
-                    onClick={() =>
-                      approve({ action: 'relay.set', params: { server_id: server.id, enabled: !server.is_relay, max_mbps: server.is_relay ? 0 : bandwidth } })
-                    }
-                  >
-                    {server.is_relay ? t('srv.disableRelay') : t('srv.enableRelay')}
-                  </Button>
-                </div>
-              </Card>
-              <Card title={t('srv.agent')} actions={<span className="font-mono text-xs text-muted-foreground">{visible(server.agent_version)}</span>}>
-                <div className="flex flex-wrap items-start gap-2">
-                  <Field label={t('srv.version')} value={version} onChange={setVersion} />
-                  <Button
-                    className="mt-6"
-                    disabled={!version.trim()}
-                    onClick={() => approve({ action: 'agent.update', params: { server_ids: [server.id], version: version.trim() } })}
-                  >
-                    {t('srv.update')}
-                  </Button>
-                </div>
-              </Card>
-            </>
-          ) : null}
-        </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          {server.host ? (
-            <Card title={t('srv.host')} flush>
-              <KeyValues rows={hostRows(t, server.host)} />
-            </Card>
-          ) : null}
-          <Card title={t('srv.interfaces')} flush>
-            <KeyValues rows={(server.interfaces ?? []).map((i) => [visible(i.name), visible(i.addresses.join(', '))])} />
-          </Card>
-          <Card title={t('srv.ports')} flush>
-            <KeyValues
-              rows={(server.listening_ports ?? []).map((p) => [
-                `${p.port}/${visible(p.protocol, 8)}`,
-                visible([p.address, p.process].filter(Boolean).join(' ')),
-              ])}
-            />
-          </Card>
-          <Card title={t('srv.modules')} flush>
-            <KeyValues
-              rows={(server.modules ?? []).map((m) => [visible(m.name), visible([lookup(t, 'state', m.status), m.error].filter(Boolean).join(': '))])}
-            />
-          </Card>
-        </div>
-      </div>
-      <Card title={t('srv.appsec')}>
-        <div className="flex min-w-0 flex-col gap-5">
-          {can ? (
-            <div className="flex flex-col gap-3.5">
-              <Choice
-                label={t('srv.appsecMode')}
-                help={t('srv.appsecHelp')}
-                value={mode}
-                onChange={setMode}
-                options={(['off', 'log', 'block'] as const).map((m) => [m, t(`appsec.${m}`)])}
-              />
-              <div>
-                <Button disabled={mode === appsec} onClick={() => approve({ action: 'appsec.set', params: { server_id: server.id, mode } })}>
-                  {t('srv.appsecApply')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          <WebRequests id={server.id} />
-        </div>
-      </Card>
-      {can ? (
-        <>
-          <Card title={t('srv.isolation')} danger>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">{t('srv.isolationHelp')}</p>
-              {isolated ? (
-                <Button onClick={() => approve({ action: 'server.release', params: { server_ids: [server.id] }, askReason: true })}>
-                  {t('action.release')}
-                </Button>
-              ) : (
-                <Button
-                  variant="danger"
-                  onClick={() => approve({ action: 'server.isolate', params: { server_ids: [server.id] }, confirmNames: [server.name] })}
-                >
-                  {t('action.isolate')}
-                </Button>
-              )}
-            </div>
-          </Card>
-          <Card title={t('srv.remove')} danger>
-            <Button variant="danger" onClick={() => setRemoving(true)}>
-              {t('srv.remove')}
-            </Button>
-          </Card>
-        </>
-      ) : null}
-      {removing ? (
-        <FormDialog
-          danger
-          title={t('srv.remove')}
-          submit={t('srv.remove')}
-          pending={remove.isPending}
-          error={remove.error}
-          onClose={() => setRemoving(false)}
-          onSubmit={() => remove.mutate(undefined, { onSuccess: () => navigate('/servers') })}
-        >
-          <p>{t('common.confirmDelete', { name: visible(server.name) })}</p>
-        </FormDialog>
-      ) : null}
-    </div>
-  )
-}
-
 /** Every address the server has, saying which ones nobody has confirmed yet. */
 function addresses(server: Data, unconfirmed: string): string {
   const pending = server.unconfirmed_ips ?? []
@@ -594,9 +350,10 @@ export function ServerDetail() {
             <div className="flex flex-col gap-8">
               <Updates id={id} />
               <SshKeys id={id} />
+              <WebRequests id={id} />
             </div>
           ) : tab === 'settings' ? (
-            <Settings key={server.id} server={server} />
+            <ServerSettings key={server.id} server={server} />
           ) : (
             <Charts id={id} />
           )}

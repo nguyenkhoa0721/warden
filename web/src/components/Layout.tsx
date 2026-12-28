@@ -192,7 +192,7 @@ export function Layout({ children }: { children: ReactNode }) {
         />
         <button
           type="button"
-          className="flex h-7.5 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2 text-muted-foreground hover:border-input hover:text-foreground max-nav:h-9"
+          className="flex h-8 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2 text-muted-foreground hover:border-input hover:text-foreground max-nav:h-9"
           onClick={() => setSearch(true)}
         >
           <Search size={14} aria-hidden="true" />

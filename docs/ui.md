@@ -12,6 +12,8 @@ One set of components, one theme. A screen is put together from them; it does no
 
 The components are shadcn/ui on Base UI, restyled and cut down to what is used. `bunx shadcn@latest add <name>` adds one; it then needs our `cn`, our token names, no `dark:` variants (`light-dark()` in the theme already does that) and no `<style>` element or `style` attribute. Behaviour (focus, keyboard, dialogs, menus) comes from Base UI. Icons come from Lucide. No component may add a `<style>` element: the hub's content security policy refuses it, except on the terminal page.
 
+A page shows lists and state. Creating and editing open in a dialog (`FormDialog`), a setting is one row (`Setting`) with its current value and a button, and a table row with more than two actions puts them in a `⋯` menu.
+
 ## Styling
 
 Utility classes on the elements; `index.css` is the only stylesheet. Variants are `cva` in the component, and `cn` (`lib/cn.ts`) joins classes.

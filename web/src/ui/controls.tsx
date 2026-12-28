@@ -88,12 +88,12 @@ export function Choice({
   compact?: boolean
 }) {
   const id = useId()
-  const small = compact || field.hideLabel
+  const small = compact
   const select = (
     <NativeSelect
       id={id}
       size={small ? 'sm' : 'default'}
-      className={cn(!small && (field.block ? 'w-full' : 'max-w-full min-w-45'))}
+      className={cn(field.hideLabel ? 'min-w-28' : !small && (field.block ? 'w-full' : 'max-w-full min-w-45'))}
       value={value}
       disabled={disabled}
       aria-label={field.hideLabel ? field.label : undefined}
@@ -175,15 +175,7 @@ export const Switch = ({
 export const SearchInput = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
   <span className="relative flex items-center max-nav:w-full">
     <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 text-faint" />
-    <Input
-      icon
-      className="h-7.5 w-60 max-nav:h-9 max-nav:w-full"
-      type="search"
-      aria-label={label}
-      placeholder={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
+    <Input icon className="w-60 max-nav:w-full" type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
   </span>
 )
 

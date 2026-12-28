@@ -12,7 +12,7 @@ function NativeSelect({ className, size = 'default', ...props }: NativeSelectPro
       <select
         data-slot="native-select"
         data-size={size}
-        className="h-8.5 w-full min-w-0 appearance-none rounded-md border border-input bg-surface py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground hover:border-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=sm]:h-7.5 data-[size=sm]:rounded-sm data-[size=sm]:py-0.5 data-[size=sm]:font-medium max-nav:h-9"
+        className="h-8 w-full min-w-0 appearance-none rounded-md border border-input bg-surface py-1 pr-8 pl-2.5 text-base transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground hover:border-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=sm]:h-6.5 data-[size=sm]:rounded-sm data-[size=sm]:py-0.5 data-[size=sm]:font-medium max-nav:h-9"
         {...props}
       />
       <ChevronDownIcon
