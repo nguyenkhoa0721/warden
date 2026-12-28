@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { CircleAlert, CircleCheck, Info, Plus, SquareCheckBig, TriangleAlert } from 'lucide-react'
+import { CircleAlert, CircleCheck, Info, Plus, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Loaded, PageTitle, Status, Time } from '../components/common'
 import { FleetMap } from '../components/FleetMap'
@@ -53,11 +53,11 @@ const Item = ({ icon, tone, end, children }: { icon: ReactNode; tone: Tone; end?
 /** Everything a person has to act on, in one list, worst first. */
 function Attention({ d }: { d: Data }) {
   const t = useT()
-  const nothing = !d.open_incidents.length && !d.attention.length && !d.pending_proposals
+  const nothing = !d.open_incidents.length && !d.attention.length
   return (
     <Card
       title={t('ov.attention')}
-      count={d.open_incidents.length + d.attention.length + (d.pending_proposals ? 1 : 0)}
+      count={d.open_incidents.length + d.attention.length}
       flush
       actions={d.open_incidents.length ? <SeeAll to="/incidents" of={t('ov.openIncidents')} /> : undefined}
     >
@@ -83,13 +83,6 @@ function Attention({ d }: { d: Data }) {
               </div>
             </Item>
           ))}
-          {d.pending_proposals ? (
-            <Item icon={<SquareCheckBig size={16} aria-hidden="true" />} tone="info">
-              <Link className={itemLink} to="/approvals">
-                {t('ov.waiting')}: {d.pending_proposals}
-              </Link>
-            </Item>
-          ) : null}
           {d.attention.map((a, i) => (
             <Item
               key={i}

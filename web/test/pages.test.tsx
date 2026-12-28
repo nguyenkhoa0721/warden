@@ -217,8 +217,8 @@ it('offers to re-apply the unchanged rules to servers with an outdated server li
     'GET /firewall': () => ({ version: 7, rules: [], protected: [], servers: [sync('srv_a', 'observe', true), sync('srv_b', 'enforce', false)] }),
   })
   const approve = show('/firewall', '/firewall', <Firewall />)
-  expect(await screen.findByText(/^srv_a: the addresses of the newest servers/)).toBeTruthy()
-  fireEvent.click(await screen.findByRole('button', { name: 'Apply current rules again' }))
+  expect(await screen.findByText(/^srv_a: these servers do not know the newest servers/)).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: 'Update these servers' }))
   expect(approve).toHaveBeenCalledWith({ action: 'firewall.apply', params: { rules: [], server_ids: ['srv_a'] } })
 })
 
@@ -245,7 +245,7 @@ it('says when a new administrator list has not reached a server', async () => {
     }),
   })
   show('/firewall', '/firewall', <Firewall />)
-  expect(await screen.findByText(/^srv_a: the new administrator address list/)).toBeTruthy()
+  expect(await screen.findByText(/^srv_a: these servers do not have the new administrator address list/)).toBeTruthy()
   expect(screen.queryByText(/newest servers/)).toBeNull()
 })
 

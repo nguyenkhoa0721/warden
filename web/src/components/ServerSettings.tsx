@@ -138,7 +138,7 @@ export function ServerSettings({ server }: { server: Data }) {
                     {server.traps_enabled ? t('srv.disableTraps') : t('srv.enableTraps')}
                   </Button>
                 </Setting>
-                <Setting name={t('srv.relay')} value={t(server.is_relay ? 'common.on' : 'common.off')}>
+                <Setting name={t('srv.relay')} value={`${t(server.is_relay ? 'common.on' : 'common.off')} · ${t('srv.relayHelp')}`}>
                   <Button
                     size="sm"
                     onClick={() =>

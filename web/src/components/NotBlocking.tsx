@@ -17,7 +17,7 @@ export function NotBlocking({ servers, named }: { servers: Server[]; named?: boo
   return (
     <>
       {all.length ? (
-        <Callout title={t('block.nothing')}>
+        <Callout title={t(all.length === open.length ? 'block.nothing' : 'block.some')}>
           {list(all)}
           {t('block.observe')} <Link to="/firewall">{t('block.enforce')}</Link>
         </Callout>

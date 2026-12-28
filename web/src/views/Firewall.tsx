@@ -19,7 +19,7 @@ import type { Blocked, Firewall as Data, FirewallAttempt, FirewallVersion, Rule,
 import { visible } from '../lib/untrusted'
 import { Button, IconButton, LinkButton } from '../ui/button'
 import { Card } from '../ui/card'
-import { Segmented, Tabs } from '../ui/controls'
+import { Tabs } from '../ui/controls'
 import { Badge, Callout } from '../ui/feedback'
 import { Rows } from '../ui/list'
 import { Menu, type MenuEntry } from '../ui/overlay'
@@ -77,28 +77,11 @@ function Rules({ firewall }: { firewall: Data }) {
     { header: t('fw.to'), id: 'to', ...long, renderCell: (r) => <Cut title={endpointsText(t, r.targets, servers, groups)} /> },
     { header: t('fw.from'), id: 'from', ...long, renderCell: (r) => <Cut title={endpointsText(t, r.sources, servers, groups)} /> },
     { header: t('fw.ports'), field: 'ports', renderCell: (r) => <Cut title={`${visible(r.ports)}/${r.protocol}`} short /> },
-    { header: t('fw.serverCount'), id: 'count', align: 'end', renderCell: (r) => servers.filter((s) => appliesTo(r, s)).length },
+    { header: t('fw.serverCount'), id: 'count', align: 'end', wideOnly: true, renderCell: (r) => servers.filter((s) => appliesTo(r, s)).length },
     {
       header: t('fw.path'),
       field: 'path',
-      renderCell: (r) =>
-        r.locked || !can ? (
-          r.path === 'ip' ? (
-            'IP'
-          ) : (
-            'WireGuard'
-          )
-        ) : (
-          <Segmented
-            label={`${t('fw.path')}: ${visible(r.name)}`}
-            value={r.path}
-            onChange={(path) => update({ ...r, path })}
-            options={[
-              { value: 'ip', text: 'IP' },
-              { value: 'wireguard', text: 'WireGuard', disabled: !canUseWireGuard(r.sources, r.targets) },
-            ]}
-          />
-        ),
+      renderCell: (r) => (r.path === 'ip' ? 'IP' : 'WireGuard'),
     },
     {
       header: t('common.actions'),

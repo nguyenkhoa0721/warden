@@ -21,14 +21,14 @@ const show = (ui: React.ReactNode, approve = vi.fn()) => {
 it('asks a server that missed the takeover to follow', async () => {
   fakeHub({ 'GET /session': session })
   const approve = show(<NotFollowing server={{ id: 's1', not_following: true } as Server} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Ask to follow this hub' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reconnect to this hub' }))
   expect(approve).toHaveBeenCalledWith({ action: 'hub.lead', params: { server_ids: ['s1'] } })
 })
 
 it('offers nothing to a server that has to be enrolled again', async () => {
   fakeHub({ 'GET /session': session })
   show(<NotFollowing server={{ id: 's1', not_following: true, reenroll_needed: true } as Server} />)
-  expect(await screen.findByText(/Enrol it again/)).toBeTruthy()
+  expect(await screen.findByText(/Add it again/)).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
 })
 
@@ -44,7 +44,7 @@ it('asks every server that can follow, from the readiness page', async () => {
     'GET /defence': () => ({ active: false, zones: [] }),
   })
   const approve = show(<Readiness />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Ask to follow this hub' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reconnect to this hub' }))
   expect(approve).toHaveBeenCalledWith({ action: 'hub.lead', params: { server_ids: [] } })
 })
 

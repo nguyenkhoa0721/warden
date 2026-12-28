@@ -428,7 +428,18 @@ function Users() {
             label={t('set.users')}
             rows={rows}
             columns={[
-              { header: t('common.name'), field: 'name', rowHeader: true, ...long, renderCell: (u) => <Cut title={visible(u.name)} /> },
+              {
+                header: t('common.name'),
+                field: 'name',
+                rowHeader: true,
+                ...long,
+                renderCell: (u) => (
+                  <>
+                    <Cut title={visible(u.name)} />
+                    {lastOwner(u, rows) ? <p className="text-xs font-normal whitespace-normal text-muted-foreground">{t('set.lastOwner')}</p> : null}
+                  </>
+                ),
+              },
               {
                 header: t('set.role'),
                 field: 'role',
@@ -447,17 +458,14 @@ function Users() {
                 header: t('common.actions'),
                 id: 'act',
                 renderCell: (u) => (
-                  <div className="min-w-0">
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      disabled={lastOwner(u, rows)}
-                      onClick={() => approve({ action: 'user.remove', params: { user_id: u.id } })}
-                    >
-                      {t('common.delete')}
-                    </Button>
-                    {lastOwner(u, rows) ? <p className="min-w-55 text-xs whitespace-normal text-muted-foreground">{t('set.lastOwner')}</p> : null}
-                  </div>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={lastOwner(u, rows)}
+                    onClick={() => approve({ action: 'user.remove', params: { user_id: u.id } })}
+                  >
+                    {t('common.delete')}
+                  </Button>
                 ),
               },
             ]}
